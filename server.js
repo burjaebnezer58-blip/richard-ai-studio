@@ -1,5 +1,5 @@
 // Richard AI Studio production API
-// Node.js 18+, Express, PostgreSQL. Claude and Gemini keys stay on the server.
+// Node.js 18+, Express, and PostgreSQL. API keys stay on the server.
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
@@ -9,37 +9,16 @@ const rateLimit = require("express-rate-limit");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { Pool } = require("pg");
-const { registerBillingRoutes, billingWebhookHandler } = require("./billing");
 
 const PORT = Number(process.env.PORT || 3000);
+const API_KEY = process.env.ANTHROPIC_API_KEY;
+const MODEL = process.env.STUDIO_MODEL || "claude-sonnet-5-5";
 const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "local-only-change-me");
 const DATABASE_URL = process.env.DATABASE_URL;
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const MAX_PROMPT_CHARS = 8000;
 const MAX_PROJECT_TEXT_CHARS = 100000;
-const FREE_DAILY_LIMIT = Number(process.env.FREE_DAILY_LIMIT || 5);
 const PUBLIC_DIR = path.join(__dirname, "public");
 const SCHEMA_PATH = path.join(__dirname, "db", "schema.sql");
-
-const SYSTEM_PROMPT = "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead.";
-
-// Each option the user can pick. "tier: free" means free users may use it.
-// Gemini model names come from env vars so you can change them without code edits.
-const MODEL_OPTIONS = {
-  "claude-haiku":  { provider: "anthropic", model: "claude-haiku-5-5", tier: "free", label: "Claude Haiku 5.5 (fast)" },
-  "claude-sonnet": { provider: "anthropic", model: process.env.STUDIO_MODEL || "claude-sonnet-5-5", tier: "free", label: "Claude Sonnet 5.5 (balanced)" },
-  "claude-opus":   { provider: "anthropic", model: "claude-opus-5-5", tier: "pro", label: "Claude Opus 5.5 (strongest, Pro)" },
-  "gemini-flash":  { provider: "gemini", model: process.env.GEMINI_MODEL || "gemini-2.5-flash", tier: "free", label: "Gemini Flash (fast)" },
-  "gemini-pro":    { provider: "gemini", model: process.env.GEMINI_PRO_MODEL || "gemini-2.5-pro", tier: "pro", label: "Gemini Pro (strongest, Pro)" }
-};
-const DEFAULT_MODEL_KEY = "claude-sonnet";
-
-function providerConfigured(provider) {
-  if (provider === "anthropic") return Boolean(ANTHROPIC_API_KEY);
-  if (provider === "gemini") return Boolean(GEMINI_API_KEY);
-  return false;
-}
 
 if (!DATABASE_URL) {
   console.error("DATABASE_URL is required. Configure PostgreSQL and set DATABASE_URL.");
@@ -60,12 +39,9 @@ const pool = new Pool({
 
 const app = express();
 app.disable("x-powered-by");
+// Render and similar hosts terminate TLS at their proxy.
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-
-// Stripe webhooks need the raw body, so this route is mounted BEFORE express.json().
-app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), billingWebhookHandler(pool));
-
 app.use(express.json({ limit: "20kb" }));
 
 const authLimiter = rateLimit({
@@ -97,7 +73,7 @@ async function requireAuth(req, res, next) {
   if (!token) return sendError(res, 401, "Please log in to continue.");
   try {
     const payload = jwt.verify(token, SESSION_SECRET, { issuer: "richard-ai-studio" });
-    const result = await pool.query("SELECT id, name, email, plan FROM users WHERE id = $1", [payload.sub]);
+    const result = await pool.query("SELECT id, name, email FROM users WHERE id = $1", [payload.sub]);
     if (!result.rowCount) return sendError(res, 401, "Session is no longer valid. Please log in again.");
     req.user = result.rows[0];
     return next();
@@ -113,86 +89,13 @@ function validEmail(value) {
   return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-async function countGenerationsToday(userId) {
-  const { rows } = await pool.query(
-    "SELECT COUNT(*)::int AS n FROM generations WHERE user_id = $1 AND created_at >= date_trunc('day', now())",
-    [userId]
-  );
-  return rows[0].n;
-}
-
-// Calls Claude. Throws an Error with a .status for failures.
-async function callClaude(model, prompt) {
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01"
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 4000,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: prompt }]
-    }),
-    signal: AbortSignal.timeout(90000)
-  });
-  if (!response.ok) {
-    console.error("Anthropic API returned", response.status);
-    throw Object.assign(new Error("AI generation failed. Please try again."), { status: 502 });
-  }
-  const data = await response.json();
-  return (data.content || []).filter(block => block.type === "text").map(block => block.text).join("\n");
-}
-
-// Calls Gemini (Google Generative Language API, v1beta generateContent).
-async function callGemini(model, prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      // Gemini 2.5 models use some of this budget for internal reasoning, so allow more room.
-      generationConfig: { maxOutputTokens: 8000 }
-    }),
-    signal: AbortSignal.timeout(90000)
-  });
-  if (!response.ok) {
-    console.error("Gemini API returned", response.status);
-    throw Object.assign(new Error("AI generation failed. Please try again."), { status: 502 });
-  }
-  const data = await response.json();
-  const parts = data.candidates?.[0]?.content?.parts || [];
-  return parts.map(part => part.text || "").join("\n");
-}
-
 app.get("/health", async (_req, res, next) => {
   try {
     await pool.query("SELECT 1");
-    res.json({ ok: true, database: "connected" });
+    res.json({ ok: true, model: MODEL, database: "connected" });
   } catch (error) {
     next(error);
   }
-});
-
-// Lists the models this server can actually use, so the frontend shows only available ones.
-app.get("/api/models", requireAuth, (req, res) => {
-  const models = Object.entries(MODEL_OPTIONS)
-    .filter(([, option]) => providerConfigured(option.provider))
-    .map(([key, option]) => ({
-      key,
-      label: option.label,
-      provider: option.provider,
-      tier: option.tier,
-      allowed: option.tier === "free" || req.user.plan === "pro"
-    }));
-  res.json({ models, defaultModel: DEFAULT_MODEL_KEY });
 });
 
 app.post("/api/register", authLimiter, async (req, res, next) => {
@@ -207,7 +110,7 @@ app.post("/api/register", authLimiter, async (req, res, next) => {
     const id = crypto.randomUUID();
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await pool.query(
-      "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, email, plan",
+      "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, email",
       [id, name, email, passwordHash]
     );
     const user = result.rows[0];
@@ -226,12 +129,12 @@ app.post("/api/login", authLimiter, async (req, res, next) => {
       return sendError(res, 401, "Invalid email or password.");
     }
 
-    const result = await pool.query("SELECT id, name, email, plan, password_hash FROM users WHERE email = $1", [email]);
+    const result = await pool.query("SELECT id, name, email, password_hash FROM users WHERE email = $1", [email]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return sendError(res, 401, "Invalid email or password.");
     }
-    const safeUser = { id: user.id, name: user.name, email: user.email, plan: user.plan };
+    const safeUser = { id: user.id, name: user.name, email: user.email };
     return res.json({ token: issueToken(safeUser), user: safeUser });
   } catch (error) {
     return next(error);
@@ -284,65 +187,41 @@ app.delete("/api/projects/:id", requireAuth, async (req, res, next) => {
 });
 
 app.post("/api/generate", requireAuth, generationLimiter, async (req, res, next) => {
+  if (!API_KEY) return sendError(res, 503, "AI generation is not configured on the server.");
   const prompt = typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
   if (!prompt) return sendError(res, 400, "Prompt is required.");
   if (prompt.length > MAX_PROMPT_CHARS) return sendError(res, 400, "Prompt is too long.");
 
-  const modelKey = typeof req.body.model === "string" ? req.body.model : DEFAULT_MODEL_KEY;
-  const option = MODEL_OPTIONS[modelKey];
-  if (!option) return sendError(res, 400, "Unknown model.");
-  if (!providerConfigured(option.provider)) {
-    return sendError(res, 503, `${option.provider === "gemini" ? "Gemini" : "Claude"} is not configured on the server.`);
-  }
-
-  const isPro = req.user.plan === "pro";
-  if (!isPro && option.tier !== "free") {
-    return res.status(402).json({ error: "This model needs a Pro plan. Choose a free model or upgrade.", upgrade: true });
-  }
-
   try {
-    let usedToday = 0;
-    if (!isPro) {
-      usedToday = await countGenerationsToday(req.user.id);
-      if (usedToday >= FREE_DAILY_LIMIT) {
-        return res.status(402).json({
-          error: `Free plan limit reached (${FREE_DAILY_LIMIT} per day). Upgrade to Pro for unlimited generations.`,
-          upgrade: true,
-          usedToday,
-          limit: FREE_DAILY_LIMIT
-        });
-      }
-    }
-
-    const text = option.provider === "gemini"
-      ? await callGemini(option.model, prompt)
-      : await callClaude(option.model, prompt);
-    if (!text) return sendError(res, 502, "The AI service returned no content.");
-
-    // Count only successful generations.
-    await pool.query(
-      "INSERT INTO generations (user_id, model, provider) VALUES ($1, $2, $3)",
-      [req.user.id, modelKey, option.provider]
-    );
-
-    return res.json({
-      text,
-      provider: option.provider,
-      model: modelKey,
-      usage: {
-        plan: req.user.plan,
-        usedToday: isPro ? null : usedToday + 1,
-        limit: isPro ? null : FREE_DAILY_LIMIT
-      }
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": API_KEY,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 4000,
+        system: "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead.",
+        messages: [{ role: "user", content: prompt }]
+      }),
+      signal: AbortSignal.timeout(90000)
     });
+
+    if (!response.ok) {
+      console.error("Anthropic API returned", response.status);
+      return sendError(res, 502, "AI generation failed. Please try again.");
+    }
+    const data = await response.json();
+    const text = (data.content || []).filter(block => block.type === "text").map(block => block.text).join("\n");
+    if (!text) return sendError(res, 502, "The AI service returned no content.");
+    return res.json({ text });
   } catch (error) {
-    if (error.status) return sendError(res, error.status, error.message);
     if (error.name === "TimeoutError" || error.name === "AbortError") return sendError(res, 504, "AI generation timed out. Please try again.");
     return next(error);
   }
 });
-
-registerBillingRoutes(app, { pool, requireAuth });
 
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html", maxAge: process.env.NODE_ENV === "production" ? "1h" : 0 }));
 

@@ -1,16 +1,4 @@
-ANTHROPIC_API_KEY=your_anthropic_key_here
-STUDIO_MODEL=claude-sonnet-5-5
-DATABASE_URL=postgresql://username:password@localhost:5432/richard_ai
-SESSION_SECRET=replace_with_a_random_secret_at_least_32_characters
-# Set true behind a trusted reverse proxy such as Render's proxy.
-TRUST_PROXY=false
-PG_POOL_SIZE=10
-FREE_DAILY_LIMIT=5
-APP_URL=http://localhost:3000
-STRIPE_SECRET_KEY=
-STRIPE_PRICE_ID=
-STRIPE_WEBHOOK_SECRET=
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
-GEMINI_PRO_MODEL=gemini-2.5-pro
-
+node_modules/
+.env
+.env.local
+.DS_Store
