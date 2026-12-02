@@ -95,7 +95,7 @@ function validEmail(value) {
   return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-app.get("/health", async (_req, res, next) => {
+app.get("/health", async (_req, res, next) => {registerBillingRoutes(app, { pool, requireAuth });
   try {
     await pool.query("SELECT 1");
     res.json({ ok: true, model: MODEL, database: "connected" });
