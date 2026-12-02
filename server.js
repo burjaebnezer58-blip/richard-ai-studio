@@ -11,7 +11,7 @@ const jwt = require("jsonwebtoken");
 const { Pool } = require("pg");
 const { registerBillingRoutes, billingWebhookHandler } = require("./billing");
 const PORT = Number(process.env.PORT || 3000);
-const API_KEY = process.env.ANTHROPIC_API_KEY;
+const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.STUDIO_MODEL || "claude-sonnet-5-5";
 const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "local-only-change-me");
 const DATABASE_URL = process.env.DATABASE_URL;
