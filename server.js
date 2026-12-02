@@ -194,81 +194,70 @@ app.delete("/api/projects/:id", requireAuth, async (req, res, next) => {
   }
 });
 
+
 app.post("/api/generate", requireAuth, generationLimiter, async (req, res, next) => {
-  if (!API_KEY) return sendError(res, 503, "AI generation is not configured on the server.");
+  if (!API_KEY) {
+    return sendError(res, 503, "AI generation is not configured on the server.");
+  }
+
   const prompt = typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
   if (!prompt) return sendError(res, 400, "Prompt is required.");
-  if (prompt.length > MAX_PROMPT_CHARS) return sendError(res, 400, "Prompt is too long.");
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return sendError(res, 400, "Prompt is too long.");
+  }
 
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {const text = (data.content || []).filter(block => block.type === "text").map(block => block.text).join("\n");
-const response = await fetch(
-  `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,if (!text) return sendError(res, 502, "The AI service returned no content.");
-return res.json({ text });
-  {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": API_KEY
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{
-          text: "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead."
-        }]
-      },
-      contents: [{
-        role: "user",
-        parts: [{ text: prompt }]
-      }],
-      generationConfig: {
-        maxOutputTokens: 4000
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": API_KEY
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead."
+            }]
+          },
+          contents: [{
+            role: "user",
+            parts: [{ text: prompt }]
+          }],
+          generationConfig: {
+            maxOutputTokens: 4000
+          }
+        }),
+        signal: AbortSignal.timeout(90000)
       }
-    }),
-    signal: AbortSignal.timeout(90000)
-  }
-);
-
-if (!response.ok) {
-  const errorDetails = await response.text();
-  console.error("Gemini API returned", response.status, errorDetails.slice(0, 1000));
-  return sendError(res, 502, "Gemini generation failed. Please try again.");
-}
-
-const data = await response.json();
-const text = (data.candidates?.[0]?.content?.parts || [])
-  .filter(part => typeof part.text === "string")
-  .map(part => part.text)
-  .join("\n");
-
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 4000,
-        system: "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead.",
-        messages: [{ role: "user", content: prompt }]
-      }),
-      signal: AbortSignal.timeout(90000)
-    });
+    );
 
     if (!response.ok) {
-      console.error("Anthropic API returned", response.status);
-      return sendError(res, 502, "AI generation failed. Please try again.");
+      const errorDetails = await response.text();
+      console.error("Gemini API returned", response.status, errorDetails.slice(0, 1000));
+      return sendError(res, 502, "Gemini generation failed. Please try again.");
     }
+
     const data = await response.json();
-    const text = (data.content || []).filter(block => block.type === "text").map(block => block.text).join("\n");
-    if (!text) return sendError(res, 502, "The AI service returned no content.");
+    const text = (data.candidates?.[0]?.content?.parts || [])
+      .filter(part => typeof part.text === "string")
+      .map(part => part.text)
+      .join("\n");
+
+    if (!text) {
+      return sendError(res, 502, "The AI service returned no content.");
+    }
+
     return res.json({ text });
   } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") return sendError(res, 504, "AI generation timed out. Please try again.");
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return sendError(res, 504, "AI generation timed out. Please try again.");
+    }
     return next(error);
   }
 });
+
 
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html", maxAge: process.env.NODE_ENV === "production" ? "1h" : 0 }));
 
