@@ -42,8 +42,14 @@ app.disable("x-powered-by");
 // Render and similar hosts terminate TLS at their proxy.
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "20kb" }));
 
+app.post(
+  "/api/billing/webhook",
+  express.raw({ type: "application/json" }),
+  billingWebhookHandler(pool)
+);
+
+app.use(express.json({ limit: "20kb" }));
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
