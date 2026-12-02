@@ -203,7 +203,8 @@ app.post("/api/generate", requireAuth, generationLimiter, async (req, res, next)
   try {
     const response = await fetch("https://api.anthropic.com/v1/messages", {const text = (data.content || []).filter(block => block.type === "text").map(block => block.text).join("\n");
 const response = await fetch(
-  `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+  `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,if (!text) return sendError(res, 502, "The AI service returned no content.");
+return res.json({ text });
   {
     method: "POST",
     headers: {
