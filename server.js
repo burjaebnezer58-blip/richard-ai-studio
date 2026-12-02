@@ -39,8 +39,8 @@ const pool = new Pool({
 
 const app = express();
 app.disable("x-powered-by");
-// Render and similar hosts terminate TLS at their proxy.
-if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
+// Trust Render's reverse proxy.
+app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 
 app.post(
