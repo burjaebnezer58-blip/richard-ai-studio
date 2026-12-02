@@ -8,8 +8,8 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { Pool } = require("pg");const { registerBillingRoutes, billingWebhookHandler } = require("./billing");
-
+const { Pool } = require("pg");
+const { registerBillingRoutes, billingWebhookHandler } = require("./billing");
 const PORT = Number(process.env.PORT || 3000);
 const API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.STUDIO_MODEL || "claude-sonnet-5-5";
