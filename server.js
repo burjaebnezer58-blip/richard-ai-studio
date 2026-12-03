@@ -84,7 +84,7 @@ app.post("/api/generate",async(req,res)=>{try{
 const user=getUser((req.body.email||"").toLowerCase());
 if(!canGenerate(user))return res.status(402).json({error:"Free plan limit reached. Please upgrade.",upgrade:true});
 const generator=generators[req.body.type];if(!generator)return res.status(400).json({error:"Unknown generator."});
-const r=await ai.models.generateContent({model:model: "gemini-3.5-flash-lite",,contents:generator(req.body)});
+const r=await ai.models.generateContent({model:"gemini-3.5-flash-lite",contents:generator(req.body)});
 const text=r.text??"";if(user.plan==="free")user.usage++;
 res.json({result:text,usage:user.usage,limit:plans[user.plan].monthlyLimit});}catch(e){console.error(e);res.status(500).json({error:"AI generation failed."});}});
 
