@@ -123,7 +123,7 @@ if(sheet.rowCount===1){sheet.addRow(["Content"]);sheet.addRow([content.slice(0,3
 const name=`spreadsheet-${Date.now()}.xlsx`;await workbook.xlsx.writeFile(path.join(DOWNLOADS,name));res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create Excel file."});}});
 
 app.post("/api/generate-ppt",async(req,res)=>{try{
-const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"PPT download requires Pro or Premium.",upgrade:true});
+const user=getUser((req.body.email||"").toLowerCase());
 const {title,slides}=req.body;if(!slides?.length)return res.status(400).json({error:"No slides provided."});
 const pptx=new PptxGenJS(),cover=pptx.addSlide();cover.addText(title||"Presentation",{x:.5,y:2,w:9,h:1.5,fontSize:32,bold:true,color:"1E3A8A"});
 slides.forEach((s,i)=>{const slide=pptx.addSlide();slide.addText(s.title||`Slide ${i+1}`,{x:.5,y:.4,w:9,h:.8,fontSize:24,bold:true,color:"1E3A8A"});
