@@ -1,8 +1,21 @@
+
 {
-  "name": "richard-ai-studio-complete-latest",
-  "version": "10.0.0",
+  "name": "richard-ai-studio",
+  "version": "11.0.0",
+  "private": true,
   "type": "module",
-  "scripts": {"start": "node server.js"},
-  "dependencies": {"@google/genai": "^1.0.0","express": "^4.19.2","stripe": "^16.0.0","pptxgenjs": "^3.12.0","pdfkit": "^0.15.0","docx": "^8.5.0","exceljs": "^4.4.0","ws": "^8.18.0","multer": "^1.4.5-lts.1"},
-  "engines": {"node": ">=18"}
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  }
 }
