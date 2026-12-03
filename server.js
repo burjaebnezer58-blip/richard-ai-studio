@@ -1,288 +1,181 @@
-// Richard AI Studio production API
-// Node.js 18+, Express, and PostgreSQL. API keys stay on the server.
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-const express = require("express");
-const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const { Pool } = require("pg");
-const { registerBillingRoutes, billingWebhookHandler } = require("./billing");
-const PORT = Number(process.env.PORT || 3000);
-const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "local-only-change-me");
-const DATABASE_URL = process.env.DATABASE_URL;
-const MAX_PROMPT_CHARS = 8000;
-const MAX_PROJECT_TEXT_CHARS = 100000;
-const PUBLIC_DIR = path.join(__dirname, "public");
-const SCHEMA_PATH = path.join(__dirname, "db", "schema.sql");
+import express from "express";
+import path from "path";
+import fs from "fs";
+import crypto from "crypto";
+import multer from "multer";
+import { fileURLToPath } from "url";
+import { GoogleGenAI, Modality } from "@google/genai";
+import Stripe from "stripe";
+import PptxGenJS from "pptxgenjs";
+import PDFDocument from "pdfkit";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import ExcelJS from "exceljs";
+import { WebSocketServer } from "ws";
 
-if (!DATABASE_URL) {
-  console.error("DATABASE_URL is required. Configure PostgreSQL and set DATABASE_URL.");
-  process.exit(1);
-}
-if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
-  console.error("Set SESSION_SECRET to a random value of at least 32 characters.");
-  process.exit(1);
-}
+const __dirname=path.dirname(fileURLToPath(import.meta.url));
+const app=express();
+app.use(express.json({limit:"25mb"}));
+app.use(express.urlencoded({extended:true}));
+app.use(express.static(path.join(__dirname,"public")));
+const ai=new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY});
+const stripe=process.env.STRIPE_SECRET_KEY?new Stripe(process.env.STRIPE_SECRET_KEY):null;
+const DOWNLOADS=path.join(__dirname,"downloads"),UPLOADS=path.join(__dirname,"uploads");
+[DOWNLOADS,UPLOADS].forEach(d=>fs.mkdirSync(d,{recursive:true}));
+const upload=multer({dest:UPLOADS,limits:{fileSize:20*1024*1024}});
+const users=new Map(),plans={free:{monthlyLimit:3},pro:{monthlyLimit:Infinity},premium:{monthlyLimit:Infinity}};
+const getUser=e=>{if(!users.has(e))users.set(e,{email:e,plan:"free",usage:0});return users.get(e)};
+const canGenerate=u=>u.plan!=="free"||u.usage<plans.free.monthlyLimit;
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
-  max: Number(process.env.PG_POOL_SIZE || 10),
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000
-});
+app.get("/",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
+app.get("/voice.html",(req,res)=>res.sendFile(path.join(__dirname,"public","voice.html")));
+app.get("/chat.html",(req,res)=>res.sendFile(path.join(__dirname,"public","chat.html")));
+app.get("/health",(req,res)=>res.json({status:"ok"}));
+app.post("/api/auth",(req,res)=>{const email=(req.body.email||"").toLowerCase().trim();if(!email.includes("@"))return res.status(400).json({error:"Enter a valid email."});const u=getUser(email);res.json({user:{email:u.email,plan:u.plan,usage:u.usage,limit:plans[u.plan].monthlyLimit}})});
+app.get("/api/plans",(req,res)=>res.json({plans:[{id:"free",name:"Free",price:0,features:["3 generations per month","5 basic voice messages per day","AI chat","Upload text, PDF, and image files"]},{id:"pro",name:"Pro",price:199,features:["Unlimited generators","100 voice messages per day","AI chat with files","PDF, Word, Excel, PPT downloads","Flash-card images","Ebooks"]},{id:"premium",name:"Premium",price:499,features:["Everything in Pro","Unlimited basic voice chat","Premium Live Voice Tutor","AI video generation","Priority support"]}]}));
 
-const app = express();
-app.disable("x-powered-by");
-// Trust Render's reverse proxy.
-app.set("trust proxy", 1);
-app.use(helmet({ contentSecurityPolicy: false }));
+app.post("/api/create-checkout",async(req,res)=>{try{
+if(!stripe)return res.status(500).json({error:"Stripe is not configured."});
+const {email,plan}=req.body,priceId=plan==="premium"?process.env.STRIPE_PRICE_PREMIUM:process.env.STRIPE_PRICE_PRO;
+if(!priceId)return res.status(400).json({error:"Stripe Price ID missing."});
+const origin=req.headers.origin||process.env.APP_URL||"https://richard-ai-studio.onrender.com";
+const s=await stripe.checkout.sessions.create({mode:"subscription",customer_email:email,line_items:[{price:priceId,quantity:1}],success_url:`${origin}/?upgrade=success&email=${encodeURIComponent(email)}`,cancel_url:`${origin}/?upgrade=cancelled`});
+res.json({checkoutUrl:s.url});}catch(e){console.error(e);res.status(500).json({error:"Could not start Stripe checkout."});}});
 
-app.post(
-  "/api/billing/webhook",
-  express.raw({ type: "application/json" }),
-  billingWebhookHandler(pool)
-);
+app.post("/api/phonepe-checkout",async(req,res)=>{try{
+const {email,plan}=req.body,merchantId=process.env.PHONEPE_MERCHANT_ID,saltKey=process.env.PHONEPE_SALT_KEY,saltIndex=process.env.PHONEPE_SALT_INDEX||"1";
+if(!merchantId||!saltKey)return res.status(500).json({error:"PhonePe is not configured."});
+const amount=plan==="premium"?49900:19900,mtid=`RAS-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+const payload={merchantId,merchantTransactionId:mtid,merchantUserId:email,amount,callbackUrl:`${process.env.APP_URL||"https://richard-ai-studio.onrender.com"}/api/phonepe-callback`,mobileNumber:req.body.phone||"",paymentInstrument:{type:"PAY_PAGE"}};
+const payloadString=JSON.stringify(payload),endpoint="/pg/v1/pay";
+const checksum=crypto.createHash("sha256").update(payloadString+endpoint+saltKey).digest("hex")+"###"+saltIndex;
+const r=await fetch(`https://api.phonepe.com/apis/hermes${endpoint}`,{method:"POST",headers:{"Content-Type":"application/json","X-VERIFY":checksum},body:JSON.stringify({request:Buffer.from(payloadString).toString("base64")})});
+const data=await r.json(),url=data?.data?.instrumentResponse?.redirectInfo?.url;
+if(!url)return res.status(500).json({error:"PhonePe did not return a payment page.",details:data});
+res.json({checkoutUrl:url});}catch(e){console.error(e);res.status(500).json({error:"Could not start PhonePe payment."});}});
 
-app.use(express.json({ limit: "20kb" }));
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 30,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: { error: "Too many authentication attempts. Try again later." }
-});
-const generationLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: { error: "Too many requests. Wait a minute and try again." }
-});
+app.post("/api/phonepe-callback",express.raw({type:"*/*"}),(req,res)=>res.json({received:true}));
+app.post("/api/stripe-webhook",express.raw({type:"application/json"}),(req,res)=>{try{
+const event=stripe.webhooks.constructEvent(req.body,req.headers["stripe-signature"],process.env.STRIPE_WEBHOOK_SECRET);
+if(event.type==="checkout.session.completed"){const s=event.data.object,email=(s.customer_details?.email||s.customer_email||"").toLowerCase();if(email){const u=getUser(email);u.plan="pro";u.usage=0;}}
+res.json({received:true});}catch(e){console.error(e);res.status(400).json({error:"Invalid Stripe webhook signature."});}});
 
-function sendError(res, status, message) {
-  return res.status(status).json({ error: message });
-}
+const generators={
+"lesson-plan":d=>`Create a complete detailed lesson plan for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Duration: ${d.duration}; Language level: ${d.language}; Student needs: ${d.needs}. Include objectives, materials, warm-up, presentation, guided practice, independent practice, differentiation, assessment, closure, homework, and teacher reflection.`,
+"dlp":d=>`Create a complete Daily Lesson Plan (DLP) for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Duration: ${d.duration}. Include Objectives, Subject Matter, Procedure, Assessment, Assignment, and Remarks.`,
+"slides":d=>`Create a 10-15 slide PowerPoint outline for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. For each slide use:\nSLIDE [number]\nTitle:\nBullets:\nSpeaker notes:\nImage prompt:`,
+"notes":d=>`Create simple student notes for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include key vocabulary, explanations, examples, summary, and fill-in-the-blank practice.`,
+"flashcards":d=>`Create 12 educational flash cards for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. For each card use:\nCARD [number]\nFront:\nBack:\nImage prompt:`,
+"rubric":d=>`Create a detailed four-level rubric for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Task: ${d.task||"Classroom assessment"}. Use Excellent, Good, Developing, Needs Improvement. Include criteria, points, and student-friendly descriptions.`,
+"question-paper":d=>`Create a 10-20 question assessment for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include multiple choice, true/false, matching, fill-in-the-blank, short answer, and one extended-response question. Include an answer key and marking guide.`,
+"esl-activities":d=>`Create five ESL/classroom activities for Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Include warm-up, vocabulary, speaking, reading/writing, and a game. Include instructions and answer keys.`,
+"esl-games":d=>`Create ${d.count||10} engaging ESL games and classroom activities for:\nTopic: ${d.topic}\nGrade: ${d.grade}\nEnglish level: ${d.language}\nClass size: ${d.classSize}\nLesson length: ${d.duration}\nStudent needs: ${d.needs}\nRequested activity types: ${d.task||"vocabulary, speaking, listening, reading, writing, grammar, and classroom games"}\n\nFor EACH activity include:\n\nACTIVITY [number]\nTitle:\nType:\nObjective:\nMaterials:\nTime:\nClass arrangement:\nTeacher instructions:\nStudent instructions:\nExample:\nDifferentiation:\nAssessment:\nAnswer key:\nPrintable worksheet:\n\nMake the activities fun, interactive, age-appropriate, inclusive, and suitable for mixed abilities. Include bingo, matching, memory, board game, role-play, Find Someone Who, spelling race, guessing game, story-ordering, and gap-fill activities where appropriate. Use simple language. Do not copy copyrighted material.`,
+"ebook":d=>`Create a complete original educational ebook. Title: ${d.title}; Subject: ${d.subject}; Topic: ${d.topic}; Audience: ${d.audience}; Reading level: ${d.level}; Chapters: ${d.chapters}. Include introduction, all chapters, conclusion, glossary, practice questions, and answer key. Use headings, examples, and simple language. Do not copy copyrighted text.`,
+"excel-sheet":d=>`Create an educational Excel workbook plan for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}.\n\nReturn:\n\nSHEET 1: ${d.topic}\nColumn headers: Item, Description, Example, Notes\nProvide 15-25 rows.\n\nSHEET 2: Practice\nColumn headers: Question, Option A, Option B, Option C, Option D, Correct Answer, Explanation\nProvide 10-20 rows.\n\nSHEET 3: Vocabulary\nColumn headers: Word, Meaning, Example Sentence, Image Prompt\nProvide 15-25 rows.`,
+"worksheet":d=>`Create a printable worksheet for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include name/date fields, instructions, 10-20 questions, and an answer key.`,
+"quiz":d=>`Create a 10-question multiple-choice quiz for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include four options, correct answers, and explanations.`,
+"reading":d=>`Create an original reading passage and comprehension activities for Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Include vocabulary, 8-12 questions, discussion questions, and an answer key.`,
+"story":d=>`Create an original, age-appropriate educational story for Topic: ${d.topic}; Grade: ${d.grade}. Include title, beginning, middle, end, moral, vocabulary, and 5 comprehension questions.`,
+"game":d=>`Create a classroom game for Topic: ${d.topic}; Grade: ${d.grade}. Include objective, materials, rules, teacher instructions, student instructions, examples, and assessment ideas.`,
+"project":d=>`Create a classroom project for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include objective, materials, steps, timeline, presentation ideas, rubric, and extension activity.`,
+"parent-letter":d=>`Create a professional parent letter about Topic: ${d.topic} for Grade: ${d.grade}.`
+};
 
-function issueToken(user) {
-  return jwt.sign({ sub: user.id, email: user.email }, SESSION_SECRET, { expiresIn: "24h", issuer: "richard-ai-studio" });
-}
+app.post("/api/generate",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());
+if(!canGenerate(user))return res.status(402).json({error:"Free plan limit reached. Please upgrade.",upgrade:true});
+const generator=generators[req.body.type];if(!generator)return res.status(400).json({error:"Unknown generator."});
+const r=await ai.models.generateContent({model:"gemini-2.5-flash",contents:generator(req.body)});
+const text=r.text??"";if(user.plan==="free")user.usage++;
+res.json({result:text,usage:user.usage,limit:plans[user.plan].monthlyLimit});}catch(e){console.error(e);res.status(500).json({error:"AI generation failed."});}});
 
-async function requireAuth(req, res, next) {
-  const header = req.get("authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) return sendError(res, 401, "Please log in to continue.");
-  try {
-    const payload = jwt.verify(token, SESSION_SECRET, { issuer: "richard-ai-studio" });
-    const result = await pool.query("SELECT id, name, email FROM users WHERE id = $1", [payload.sub]);
-    if (!result.rowCount) return sendError(res, 401, "Session is no longer valid. Please log in again.");
-    req.user = result.rows[0];
-    return next();
-  } catch (error) {
-    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
-      return sendError(res, 401, "Session expired. Please log in again.");
-    }
-    return next(error);
-  }
-}
+const CHAT_SYSTEM="You are Richard AI Studio, a helpful AI teaching assistant for teachers. Answer clearly and helpfully. You can discuss lesson planning, classroom management, assessments, ESL activities, games, subjects, and educational resources. When a file is provided, analyze it accurately and answer questions about it. Do not invent facts that are not supported by an uploaded file.";
+app.post("/api/chat",upload.array("files",5),async(req,res)=>{try{
+const email=(req.body.email||"").toLowerCase().trim();if(!email.includes("@"))return res.status(400).json({error:"Sign in first."});
+const message=(req.body.message||"").toString().slice(0,4000).trim(),files=req.files||[];
+if(!message&&!files.length)return res.status(400).json({error:"Type a message or upload a file."});
+const user=getUser(email);if(!canGenerate(user))return res.status(402).json({error:"Free plan limit reached. Please upgrade.",upgrade:true});
+const history=(Array.isArray(req.body.history)?req.body.history:[]).slice(-12).map(h=>({role:h.role==="ai"?"model":"user",parts:[{text:String(h.text||"").slice(0,4000)}]}));
+const parts=[];if(message)parts.push({text:message});
+for(const f of files){const mime=f.mimetype||"application/octet-stream";
+if(mime.startsWith("image/")||mime==="application/pdf"||mime.startsWith("text/")||mime==="application/json"||mime==="text/csv"){parts.push({inlineData:{mimeType:mime,data:fs.readFileSync(f.path).toString("base64")}})}
+else{parts.push({text:`The user uploaded "${f.originalname}" (${mime}). This file type cannot be read directly in this version. Ask the user to paste important text or upload a PDF/image/text file.`})}}
+const r=await ai.models.generateContent({model:"gemini-2.5-flash",contents:[...history,{role:"user",parts}],config:{systemInstruction:CHAT_SYSTEM}});
+const reply=r.text??"";if(user.plan==="free")user.usage++;
+files.forEach(f=>{try{fs.unlinkSync(f.path)}catch{}});
+res.json({reply,usage:user.usage,limit:plans[user.plan].monthlyLimit});}catch(e){console.error(e);(req.files||[]).forEach(f=>{try{fs.unlinkSync(f.path)}catch{}});res.status(500).json({error:"AI chat failed."});}});
 
-function validEmail(value) {
-  return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
+app.post("/api/generate-docx",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Word download requires Pro or Premium.",upgrade:true});
+const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
+const paragraphs=[new Paragraph({text:title||"Document",heading:HeadingLevel.HEADING_1})];
+content.split("\n").forEach(line=>paragraphs.push(new Paragraph({children:[new TextRun(line||"")]})));
+const doc=new Document({sections:[{children:paragraphs}]}),name=`document-${Date.now()}.docx`,buffer=await Packer.toBuffer(doc);
+fs.writeFileSync(path.join(DOWNLOADS,name),buffer);res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create Word document."});}});
 
-registerBillingRoutes(app, { pool, requireAuth });
+app.post("/api/generate-xlsx",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Excel download requires Pro or Premium.",upgrade:true});
+const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
+const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet((title||"Sheet").slice(0,30));
+content.split("\n").map(l=>l.trim()).filter(Boolean).forEach(line=>{
+if(/^SHEET\s*\d+/i.test(line)){sheet.name=line.replace(/^SHEET\s*\d+[:\s]*/i,"").slice(0,28)||"Sheet";sheet.addRow([]);return;}
+sheet.addRow(line.split(/\s*[|,]\s*/).filter(Boolean).map(c=>c.replace(/^[-*\d.\s]+/,"")));});
+if(sheet.rowCount===1){sheet.addRow(["Content"]);sheet.addRow([content.slice(0,3000)]);}
+const name=`spreadsheet-${Date.now()}.xlsx`;await workbook.xlsx.writeFile(path.join(DOWNLOADS,name));res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create Excel file."});}});
 
-app.get("/health", async (_req, res, next) => {
-  try {
-    await pool.query("SELECT 1");
-    res.json({ ok: true, model: MODEL, database: "connected" });
-  } catch (error) {
-    next(error);
-  }
-});
+app.post("/api/generate-ppt",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"PPT download requires Pro or Premium.",upgrade:true});
+const {title,slides}=req.body;if(!slides?.length)return res.status(400).json({error:"No slides provided."});
+const pptx=new PptxGenJS(),cover=pptx.addSlide();cover.addText(title||"Presentation",{x:.5,y:2,w:9,h:1.5,fontSize:32,bold:true,color:"1E3A8A"});
+slides.forEach((s,i)=>{const slide=pptx.addSlide();slide.addText(s.title||`Slide ${i+1}`,{x:.5,y:.4,w:9,h:.8,fontSize:24,bold:true,color:"1E3A8A"});
+const bullets=(s.bullets||"").split("\n").map(x=>x.replace(/^[-*\d.\s]+/,"")).filter(Boolean);
+slide.addText(bullets.length?bullets.map(t=>({text:t,options:{bullet:true}})):"Content",{x:.7,y:1.4,w:8.6,h:4,fontSize:18});if(s.notes)slide.addNotes(s.notes);});
+const name=`slides-${Date.now()}.pptx`;await pptx.writeFile({fileName:path.join(DOWNLOADS,name)});res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create PPT."});}});
 
-app.post("/api/register", authLimiter, async (req, res, next) => {
-  try {
-    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!name || name.length > 100 || !validEmail(email) || password.length < 10 || password.length > 200) {
-      return sendError(res, 400, "Enter your name, a valid email, and a password of at least 10 characters.");
-    }
+function makePdf(title,content,name){return new Promise((resolve,reject)=>{const file=path.join(DOWNLOADS,name),doc=new PDFDocument({margin:50,size:"A4"});doc.pipe(fs.createWriteStream(file));doc.fontSize(22).fillColor("#1E3A8A").text(title||"Document",{align:"center"});doc.moveDown();doc.fontSize(11).fillColor("#111827").text(content,{lineGap:3});doc.end();doc.on("end",resolve);doc.on("error",reject);});}
+app.post("/api/generate-pdf",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"PDF download requires Pro or Premium.",upgrade:true});
+const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
+const name=`document-${Date.now()}.pdf`;await makePdf(title,content,name);res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create PDF."});}});
 
-    const id = crypto.randomUUID();
-    const passwordHash = await bcrypt.hash(password, 12);
-    const result = await pool.query(
-      "INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, email",
-      [id, name, email, passwordHash]
-    );
-    const user = result.rows[0];
-    return res.status(201).json({ token: issueToken(user), user });
-  } catch (error) {
-    if (error.code === "23505") return sendError(res, 409, "An account with that email already exists.");
-    return next(error);
-  }
-});
+app.post("/api/generate-flashcard-images",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Flash-card images require Pro or Premium.",upgrade:true});
+const {flashcards}=req.body;if(!flashcards?.length)return res.status(400).json({error:"No flashcards provided."});
+const images=[];for(let i=0;i<Math.min(flashcards.length,12);i++){const c=flashcards[i];
+const r=await ai.models.generateContent({model:"gemini-2.5-flash-image",contents:`Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`,config:{responseModalities:["TEXT","IMAGE"]}});
+const parts=r.candidates?.[0]?.content?.parts||[],img=parts.find(p=>p.inlineData?.data);
+images.push({index:i,front:c.front,imageUrl:img?`data:${img.inlineData.mimeType};base64,${img.inlineData.data}`:null});}
+res.json({images});}catch(e){console.error(e);res.status(500).json({error:"Image generation failed."});}});
 
-app.post("/api/login", authLimiter, async (req, res, next) => {
-  try {
-    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!validEmail(email) || !password || password.length > 200) {
-      return sendError(res, 401, "Invalid email or password.");
-    }
+app.post("/api/generate-video",async(req,res)=>{try{
+const user=getUser((req.body.email||"").toLowerCase());if(user.plan!=="premium")return res.status(402).json({error:"AI video generation requires Premium.",upgrade:true});
+const {prompt}=req.body;if(!prompt||prompt.trim().length<10)return res.status(400).json({error:"Enter a detailed video prompt."});
+let op=await ai.models.generateVideos({model:"veo-3.1-generate-preview",prompt:prompt.trim()});
+while(!op.done){await new Promise(r=>setTimeout(r,10000));op=await ai.operations.getVideosOperation({operation:op});}
+const video=op.response?.generatedVideos?.[0];if(!video?.video?.uri)return res.status(500).json({error:"Video generation did not return a downloadable video."});
+const sep=video.video.uri.includes("?")?"&":"?";res.json({videoUrl:`${video.video.uri}${sep}key=${process.env.GEMINI_API_KEY}`,message:"Video generated successfully."});}catch(e){console.error(e);res.status(500).json({error:"Video generation failed."});}});
 
-    const result = await pool.query("SELECT id, name, email, password_hash FROM users WHERE email = $1", [email]);
-    const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return sendError(res, 401, "Invalid email or password.");
-    }
-    const safeUser = { id: user.id, name: user.name, email: user.email };
-    return res.json({ token: issueToken(safeUser), user: safeUser });
-  } catch (error) {
-    return next(error);
-  }
-});
+const VOICE_SYSTEM="You are Richard AI Studio's friendly voice tutor for teachers. Give clear, short, spoken-style answers about lesson planning, ESL activities, games, assessments, and classroom ideas. Offer to generate full materials in the Generators page when helpful.";
+const voiceLimits={free:5,pro:100,premium:Infinity},voiceUsage=new Map();
+function voiceAllowed(user){const key=`${user.email}:${new Date().toISOString().slice(0,10)}`,used=voiceUsage.get(key)||0,limit=voiceLimits[user.plan]??5;if(used>=limit)return false;voiceUsage.set(key,used+1);return true}
+app.post("/api/voice-chat",async(req,res)=>{try{
+const email=(req.body.email||"").toLowerCase().trim();if(!email.includes("@"))return res.status(400).json({error:"Sign in first."});
+const message=(req.body.message||"").toString().slice(0,2000).trim();if(!message)return res.status(400).json({error:"No message received."});
+const user=getUser(email);if(!voiceAllowed(user))return res.status(402).json({error:"Daily voice chat limit reached. Please upgrade.",upgrade:true});
+const history=(Array.isArray(req.body.history)?req.body.history:[]).slice(-10).map(h=>({role:h.role==="ai"?"model":"user",parts:[{text:String(h.text||"").slice(0,2000)}]}));
+const r=await ai.models.generateContent({model:"gemini-2.5-flash",contents:[...history,{role:"user",parts:[{text:message}]}],config:{systemInstruction:VOICE_SYSTEM}});
+res.json({reply:r.text??""});}catch(e){console.error(e);res.status(500).json({error:"Voice chat failed."});}});
 
-app.get("/api/session", requireAuth, (req, res) => {
-  res.json({ user: req.user });
-});
-
-app.get("/api/projects", requireAuth, async (req, res, next) => {
-  try {
-    const result = await pool.query(
-      "SELECT id, title, text, type, created_at AS date FROM projects WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100",
-      [req.user.id]
-    );
-    res.json({ projects: result.rows });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/projects", requireAuth, async (req, res, next) => {
-  try {
-    const title = typeof req.body.title === "string" ? req.body.title.trim() : "Untitled project";
-    const text = typeof req.body.text === "string" ? req.body.text : "";
-    const type = typeof req.body.type === "string" ? req.body.type : "resource";
-    if (!title || title.length > 240 || !text || text.length > MAX_PROJECT_TEXT_CHARS || type.length > 60) {
-      return sendError(res, 400, "Project title or content is invalid or too large.");
-    }
-
-    const result = await pool.query(
-      "INSERT INTO projects (id, user_id, title, text, type) VALUES ($1, $2, $3, $4, $5) RETURNING id, title, text, type, created_at AS date",
-      [crypto.randomUUID(), req.user.id, title, text, type]
-    );
-    return res.status(201).json({ project: result.rows[0] });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.delete("/api/projects/:id", requireAuth, async (req, res, next) => {
-  try {
-    const result = await pool.query("DELETE FROM projects WHERE id = $1 AND user_id = $2", [req.params.id, req.user.id]);
-    if (!result.rowCount) return sendError(res, 404, "Project not found.");
-    return res.status(204).end();
-  } catch (error) {
-    next(error);
-  }
-});
-
-
-app.post("/api/generate", requireAuth, generationLimiter, async (req, res, next) => {
-  if (!API_KEY) {
-    return sendError(res, 503, "AI generation is not configured on the server.");
-  }
-
-  const prompt = typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
-  if (!prompt) return sendError(res, 400, "Prompt is required.");
-  if (prompt.length > MAX_PROMPT_CHARS) {
-    return sendError(res, 400, "Prompt is too long.");
-  }
-
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": API_KEY
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: "You are an expert curriculum designer and teacher trainer. Write accurate, age-appropriate, syllabus-aligned educational content. Use clear headings. Do not invent curriculum codes or exam facts you are unsure of; say so instead."
-            }]
-          },
-          contents: [{
-            role: "user",
-            parts: [{ text: prompt }]
-          }],
-          generationConfig: {
-            maxOutputTokens: 4000
-          }
-        }),
-        signal: AbortSignal.timeout(90000)
-      }
-    );
-
-    if (!response.ok) {
-      const errorDetails = await response.text();
-      console.error("Gemini API returned", response.status, errorDetails.slice(0, 1000));
-      return sendError(res, 502, "Gemini generation failed. Please try again.");
-    }
-
-    const data = await response.json();
-    const text = (data.candidates?.[0]?.content?.parts || [])
-      .filter(part => typeof part.text === "string")
-      .map(part => part.text)
-      .join("\n");
-
-    if (!text) {
-      return sendError(res, 502, "The AI service returned no content.");
-    }
-
-    return res.json({ text });
-  } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") {
-      return sendError(res, 504, "AI generation timed out. Please try again.");
-    }
-    return next(error);
-  }
-});
-
-
-app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html", maxAge: process.env.NODE_ENV === "production" ? "1h" : 0 }));
-
-app.use((error, _req, res, _next) => {
-  if (res.headersSent) return;
-  if (error.type === "entity.too.large") return sendError(res, 413, "Request body is too large.");
-  if (error instanceof SyntaxError && "body" in error) return sendError(res, 400, "Invalid JSON.");
-  console.error(error);
-  return sendError(res, 500, "An unexpected server error occurred.");
-});
-
-async function start() {
-  const schema = fs.readFileSync(SCHEMA_PATH, "utf8");
-  await pool.query(schema);
-  app.listen(PORT, () => console.log(`Richard AI Studio API listening on port ${PORT}`));
-}
-
-start().catch(error => {
-  console.error("Failed to start app:", error);
-  process.exit(1);
-});
-
-async function shutdown() {
-  await pool.end();
-  process.exit(0);
-}
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+const server=app.listen(process.env.PORT||10000,"0.0.0.0",()=>console.log(`Richard AI Studio running on port ${process.env.PORT||10000}`));
+const wss=new WebSocketServer({server,path:"/live"});
+wss.on("connection",ws=>{let session=null;const send=o=>{if(ws.readyState===1)ws.send(JSON.stringify(o))};
+ws.on("message",async raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}
+try{if(msg.type==="start"){const email=(msg.email||"").toLowerCase().trim(),user=getUser(email);
+if(!email.includes("@")||user.plan!=="premium"){send({type:"error",error:"Live voice chat requires Premium.",upgrade:true});return ws.close()}
+session=await ai.live.connect({model:process.env.LIVE_MODEL||"gemini-3.8-live",config:{responseModalities:[Modality.AUDIO],systemInstruction:VOICE_SYSTEM},callbacks:{
+onopen:()=>send({type:"ready"}),onmessage:m=>{const sc=m.serverContent;if(sc?.interrupted)send({type:"interrupted"});
+for(const p of sc?.modelTurn?.parts||[]){if(p.inlineData?.data)send({type:"audio",data:p.inlineData.data})}
+if(sc?.turnComplete)send({type:"turnComplete"})},onerror:e=>send({type:"error",error:e.message||"Live session error."}),onclose:()=>send({type:"closed"})}});
+}else if(msg.type==="audio"&&session){session.sendRealtimeInput({audio:{data:msg.data,mimeType:"audio/pcm;rate=16000"}})}
+else if(msg.type==="text"&&session){session.sendRealtimeInput({text:String(msg.text||"").slice(0,2000)})}}catch(e){console.error(e);send({type:"error",error:"Could not start live voice session."})}});
+ws.on("close",()=>{try{session?.close()}catch{}})});
+app.use("/downloads",express.static(DOWNLOADS));
