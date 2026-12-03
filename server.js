@@ -132,7 +132,7 @@ const name=`slides-${Date.now()}.pptx`;await pptx.writeFile({fileName:path.join(
 
 function makePdf(title,content,name){return new Promise((resolve,reject)=>{const file=path.join(DOWNLOADS,name),doc=new PDFDocument({margin:50,size:"A4"});doc.pipe(fs.createWriteStream(file));doc.fontSize(22).fillColor("#1E3A8A").text(title||"Document",{align:"center"});doc.moveDown();doc.fontSize(11).fillColor("#111827").text(content,{lineGap:3});doc.end();doc.on("end",resolve);doc.on("error",reject);});}
 app.post("/api/generate-pdf",async(req,res)=>{try{
-const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"PDF download requires Pro or Premium.",upgrade:true});
+const user=getUser((req.body.email||"").toLowerCase());
 const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
 const name=`document-${Date.now()}.pdf`;await makePdf(title,content,name);res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create PDF."});}});
 
