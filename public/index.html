@@ -69,7 +69,86 @@ margin:24px 0 12px;
 <script>
 let userEmail='',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
 const $=id=>document.getElementById(id);
-$('signInBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email)return alert('Enter your email.');const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)});
+function renderMarkdown(md){
+  const escapeHTML = s => s
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#39;");
+
+  const inline = s => escapeHTML(s)
+    .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g,"<em>$1</em>")
+    .replace(/`(.+?)`/g,"<code>$1</code>");
+
+  const lines = String(md || "").replace(/\r\n/g,"\n").split("\n");
+  let html = "";
+  let paragraph = [];
+  let list = "";
+
+  function flushParagraph(){
+    if(paragraph.length){
+      html += "<p>" + inline(paragraph.join(" ")) + "</p>";
+      paragraph = [];
+    }
+  }
+
+  function closeList(){
+    if(list){
+      html += "</" + list + ">";
+      list = "";
+    }
+  }
+
+  for(const line of lines){
+    const s = line.trim();
+
+    if(!s){
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    const heading = s.match(/^(#{1,3})\s+(.+)$/);
+    if(heading){
+      flushParagraph();
+      closeList();
+      const level = heading[1].length;
+      html += "<h" + level + ">" + inline(heading[2]) + "</h" + level + ">";
+      continue;
+    }
+
+    if(/^(-{3,}|\*{3,})$/.test(s)){
+      flushParagraph();
+      closeList();
+      html += "<hr>";
+      continue;
+    }
+
+    const bullet = s.match(/^[-*]\s+(.+)$/);
+    const numbered = s.match(/^\d+[.)]\s+(.+)$/);
+
+    if(bullet || numbered){
+      flushParagraph();
+      const newList = bullet ? "ul" : "ol";
+      if(list !== newList){
+        closeList();
+        html += "<" + newList + ">";
+        list = newList;
+      }
+      html += "<li>" + inline((bullet || numbered)[1]) + "</li>";
+      continue;
+    }
+
+    closeList();
+    paragraph.push(s);
+  }
+
+  flushParagraph();
+  closeList();
+  return html;
+}$('signInBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email)return alert('Enter your email.');const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)});
 $('generateBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');currentType=document.querySelector('input[name=generator]:checked').value;$('generateBtn').disabled=true;$('status').classList.remove('hidden');$('output').classList.add('hidden');$('flashcards').innerHTML='';$('status').textContent='Generating…';try{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,type:currentType,subject:$('subject').value,topic:$('topic').value,grade:$('grade').value,duration:$('duration').value,language:$('language').value,classSize:$('classSize').value,needs:$('needs').value,count:$('activityCount').value,task:$('extra').value,title:$('topic').value,audience:$('grade').value,level:$('language').value,chapters:5,purpose:$('extra').value||'Teach the topic clearly'})});const j=await r.json();if(!r.ok)throw new Error(j.error);currentTitle=$('topic').value;currentText=j.result;if(currentType==='flashcards'){currentFlashcards=(j.result.match(/CARD\s+\d+[\s\S]*?(?=CARD\s+\d+|$)/gi)||[]).map(b=>({front:(b.match(/Front:\s*(.+)/i)||[])[1]||'',back:(b.match(/Back:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''})).filter(c=>c.front)}$('output').textContent=j.result;$('output').classList.remove('hidden');$('status').textContent='Generated successfully.'}catch(err){$('status').textContent=err.message}finally{$('generateBtn').disabled=false}});
 $('pdfBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('pdfBtn').disabled=true;try{const r=await fetch('/api/generate-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('pdfBtn').disabled=false}});
 $('docxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('docxBtn').disabled=true;try{const r=await fetch('/api/generate-docx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('docxBtn').disabled=false}});
