@@ -113,8 +113,7 @@ const doc=new Document({sections:[{children:paragraphs}]}),name=`document-${Date
 fs.writeFileSync(path.join(DOWNLOADS,name),buffer);res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create Word document."});}});
 
 app.post("/api/generate-xlsx",async(req,res)=>{try{
-const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Excel download requires Pro or Premium.",upgrade:true});
-const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
+const user=getUser((req.body.email||"").toLowerCase());
 const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet((title||"Sheet").slice(0,30));
 content.split("\n").map(l=>l.trim()).filter(Boolean).forEach(line=>{
 if(/^SHEET\s*\d+/i.test(line)){sheet.name=line.replace(/^SHEET\s*\d+[:\s]*/i,"").slice(0,28)||"Sheet";sheet.addRow([]);return;}
