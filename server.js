@@ -137,7 +137,7 @@ const {title,content}=req.body;if(!content)return res.status(400).json({error:"N
 const name=`document-${Date.now()}.pdf`;await makePdf(title,content,name);res.json({downloadUrl:`/downloads/${name}`});}catch(e){console.error(e);res.status(500).json({error:"Could not create PDF."});}});
 
 app.post("/api/generate-flashcard-images",async(req,res)=>{try{
-const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Flash-card images require Pro or Premium.",upgrade:true});
+const user=getUser((req.body.email||"").toLowerCase());
 const {flashcards}=req.body;if(!flashcards?.length)return res.status(400).json({error:"No flashcards provided."});
 const images=[];for(let i=0;i<Math.min(flashcards.length,12);i++){const c=flashcards[i];
 const r=await ai.models.generateContent({model:"gemini-2.5-flash-image",contents:`Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`,config:{responseModalities:["TEXT","IMAGE"]}});
