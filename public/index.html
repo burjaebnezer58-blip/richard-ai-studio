@@ -1,5 +1,27 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Richard AI Studio</title>
-<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f7fb;color:#172033}header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:22px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}header h1{margin:0;font-size:24px}header a{color:#fff;font-weight:bold;text-decoration:none;margin-left:12px}main{max-width:1000px;margin:25px auto;padding:0 20px}.card{background:#fff;padding:25px;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:25px}label{display:block;font-weight:bold;margin:14px 0 6px}input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}button{background:#2563eb;color:#fff;border:0;padding:12px 16px;border-radius:10px;cursor:pointer;font-size:16px;margin-top:10px;width:100%}button:disabled{background:#94a3b8}.secondary{background:#059669}.word{background:#7c3aed}.excel{background:#0f766e}.hidden{display:none}.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.tools label{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:10px;border-radius:10px;margin:0}#output{white-space:pre-wrap;background:#0f172a;color:#e2e8f0;padding:20px;border-radius:12px;max-height:600px;overflow:auto}.flashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}</style></head>
+<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f7fb;color:#172033}header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:22px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}header h1{margin:0;font-size:24px}header a{color:#fff;font-weight:bold;text-decoration:none;margin-left:12px}main{max-width:1000px;margin:25px auto;padding:0 20px}.card{background:#fff;padding:25px;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:25px}label{display:block;font-weight:bold;margin:14px 0 6px}input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}button{background:#2563eb;color:#fff;border:0;padding:12px 16px;border-radius:10px;cursor:pointer;font-size:16px;margin-top:10px;width:100%}button:disabled{background:#94a3b8}.secondary{background:#059669}.word{background:#7c3aed}.excel{background:#0f766e}.hidden{display:none}.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.tools label{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:10px;border-radius:10px;margin:0}#output{
+background:#fff;
+color:#1e293b;
+padding:28px;
+border-radius:12px;
+max-height:none;
+overflow:visible;
+line-height:1.75;
+font-size:16px;
+white-space:normal;
+}
+#output h1,#output h2,#output h3{
+color:#1e3a8a;
+margin:24px 0 12px;
+}
+#output p{margin:10px 0}
+#output ul,#output ol{padding-left:28px}
+#output li{margin:6px 0}
+#output strong{color:#172554}
+#output table{border-collapse:collapse;width:100%;margin:15px 0}
+#output th,#output td{border:1px solid #cbd5e1;padding:10px;text-align:left}
+#output th{background:#eff6ff}
+#output hr{border:0;border-top:1px solid #cbd5e1;margin:20px 0}lashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}</style></head>
 <body><header><h1>Richard AI Studio</h1><div><a href="/chat.html">💬 AI Chat</a><a href="/voice.html">🎤 AI Voice Tutor</a></div></header><main>
 <div class="card"><h2>Sign in</h2><label>Email</label><input id="email" placeholder="your@email.com"><button id="signInBtn" type="button">Sign in / Continue</button></div>
 <div class="card"><h2>Choose a generator</h2>
