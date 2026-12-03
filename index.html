@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Richard AI Studio</title>
+<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f7fb;color:#172033}header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:22px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}header h1{margin:0;font-size:24px}header a{color:#fff;font-weight:bold;text-decoration:none;margin-left:12px}main{max-width:1000px;margin:25px auto;padding:0 20px}.card{background:#fff;padding:25px;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:25px}label{display:block;font-weight:bold;margin:14px 0 6px}input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}button{background:#2563eb;color:#fff;border:0;padding:12px 16px;border-radius:10px;cursor:pointer;font-size:16px;margin-top:10px;width:100%}button:disabled{background:#94a3b8}.secondary{background:#059669}.word{background:#7c3aed}.excel{background:#0f766e}.hidden{display:none}.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.tools label{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:10px;border-radius:10px;margin:0}#output{white-space:pre-wrap;background:#0f172a;color:#e2e8f0;padding:20px;border-radius:12px;max-height:600px;overflow:auto}.flashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}</style></head>
+<body><header><h1>Richard AI Studio</h1><div><a href="/chat.html">💬 AI Chat</a><a href="/voice.html">🎤 AI Voice Tutor</a></div></header><main>
+<div class="card"><h2>Sign in</h2><label>Email</label><input id="email" placeholder="your@email.com"><button id="signInBtn" type="button">Sign in / Continue</button></div>
+<div class="card"><h2>Choose a generator</h2>
+<div class="tools">
+<label><input type="radio" name="generator" value="lesson-plan" checked>Lesson plan</label>
+<label><input type="radio" name="generator" value="dlp">DLP</label>
+<label><input type="radio" name="generator" value="slides">Slides / PPT</label>
+<label><input type="radio" name="generator" value="notes">Notes</label>
+<label><input type="radio" name="generator" value="flashcards">Flash cards</label>
+<label><input type="radio" name="generator" value="rubric">Rubric</label>
+<label><input type="radio" name="generator" value="question-paper">Question paper</label>
+<label><input type="radio" name="generator" value="esl-activities">ESL activities</label>
+<label><input type="radio" name="generator" value="esl-games">ESL games & activities</label>
+<label><input type="radio" name="generator" value="ebook">Ebook</label>
+<label><input type="radio" name="generator" value="excel-sheet">Excel sheet</label>
+<label><input type="radio" name="generator" value="worksheet">Worksheet</label>
+<label><input type="radio" name="generator" value="quiz">Quiz</label>
+<label><input type="radio" name="generator" value="reading">Reading</label>
+<label><input type="radio" name="generator" value="story">Story</label>
+<label><input type="radio" name="generator" value="game">Game</label>
+<label><input type="radio" name="generator" value="project">Project</label>
+<label><input type="radio" name="generator" value="parent-letter">Parent letter</label>
+</div>
+<label>Subject</label><input id="subject" value="English">
+<label>Topic</label><input id="topic" value="Daily Routines">
+<label>Grade / level</label><input id="grade" value="Grade 6">
+<label>Lesson length</label><input id="duration" value="45 minutes">
+<label>Language level</label><input id="language" value="Beginner to intermediate">
+<label>Class size</label><input id="classSize" value="30 students">
+<label>Student needs</label><input id="needs" value="Mixed abilities and visual learners">
+<label>Number of ESL activities / games</label><input id="activityCount" type="number" value="10" min="1" max="30">
+<label>Extra details / requested activity types</label><textarea id="extra" rows="4" placeholder="Example: Include 3 vocabulary games, 2 speaking activities, 2 reading activities, 2 writing activities, and 1 classroom game."></textarea>
+<button id="generateBtn" type="button">Generate</button>
+<button id="pdfBtn" class="secondary" type="button">Download PDF</button>
+<button id="docxBtn" class="word" type="button">Download Word (.docx)</button>
+<button id="xlsxBtn" class="excel" type="button">Download Excel (.xlsx)</button>
+<button id="pptBtn" class="secondary" type="button">Download PPT</button>
+<button id="imagesBtn" class="secondary" type="button">Generate Flash-Card Images</button>
+<div id="status" class="hidden" style="margin-top:15px"></div>
+<div id="output" class="hidden" style="margin-top:15px"></div>
+<div id="flashcards" class="flashcards"></div>
+</div>
+<div class="card"><h2>AI Video Generator</h2><label>Video prompt</label><textarea id="videoPrompt" rows="4" placeholder="Create a 30-second educational video about the water cycle."></textarea><button id="videoBtn" type="button">Generate Video</button><div id="videoStatus" class="hidden" style="margin-top:15px"></div><div id="videoResult" class="hidden" style="margin-top:15px"><a id="videoLink" href="#" target="_blank" rel="noopener">Open or download generated video</a></div></div>
+</main><footer>Richard AI Studio</footer>
+<script>
+let userEmail='',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
+const $=id=>document.getElementById(id);
+$('signInBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email)return alert('Enter your email.');const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)});
+$('generateBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');currentType=document.querySelector('input[name=generator]:checked').value;$('generateBtn').disabled=true;$('status').classList.remove('hidden');$('output').classList.add('hidden');$('flashcards').innerHTML='';$('status').textContent='Generating…';try{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,type:currentType,subject:$('subject').value,topic:$('topic').value,grade:$('grade').value,duration:$('duration').value,language:$('language').value,classSize:$('classSize').value,needs:$('needs').value,count:$('activityCount').value,task:$('extra').value,title:$('topic').value,audience:$('grade').value,level:$('language').value,chapters:5,purpose:$('extra').value||'Teach the topic clearly'})});const j=await r.json();if(!r.ok)throw new Error(j.error);currentTitle=$('topic').value;currentText=j.result;if(currentType==='flashcards'){currentFlashcards=(j.result.match(/CARD\s+\d+[\s\S]*?(?=CARD\s+\d+|$)/gi)||[]).map(b=>({front:(b.match(/Front:\s*(.+)/i)||[])[1]||'',back:(b.match(/Back:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''})).filter(c=>c.front)}$('output').textContent=j.result;$('output').classList.remove('hidden');$('status').textContent='Generated successfully.'}catch(err){$('status').textContent=err.message}finally{$('generateBtn').disabled=false}});
+$('pdfBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('pdfBtn').disabled=true;try{const r=await fetch('/api/generate-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('pdfBtn').disabled=false}});
+$('docxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('docxBtn').disabled=true;try{const r=await fetch('/api/generate-docx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('docxBtn').disabled=false}});
+$('xlsxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('xlsxBtn').disabled=true;try{const r=await fetch('/api/generate-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('xlsxBtn').disabled=false}});
+$('pptBtn').addEventListener('click',async()=>{if(currentType!=='slides')return alert('Choose Slides / PPT generator first.');const slides=(currentText.match(/SLIDE\s+\d+[\s\S]*?(?=SLIDE\s+\d+|$)/gi)||[]).map(b=>({title:(b.match(/Title:\s*(.+)/i)||[])[1]||'Slide',bullets:(b.match(/Bullets:\s*([\s\S]*?)(Speaker notes:|Image prompt:|$)/i)||[])[1]||'',notes:(b.match(/Speaker notes:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''}));if(!slides.length)return alert('No slides found.');$('pptBtn').disabled=true;try{const r=await fetch('/api/generate-ppt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,slides})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('pptBtn').disabled=false}});
+$('imagesBtn').addEventListener('click',async()=>{if(currentType!=='flashcards')return alert('Choose Flash Cards generator first.');if(!currentFlashcards.length)return alert('No flash cards found.');$('imagesBtn').disabled=true;$('flashcards').innerHTML='<p>Generating images…</p>';try{const r=await fetch('/api/generate-flashcard-images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,flashcards:currentFlashcards})});const j=await r.json();if(!r.ok)throw new Error(j.error);$('flashcards').innerHTML=(j.images||[]).map(c=>`<div class="flashcard"><strong>${c.front}</strong>${c.imageUrl?`<img src="${c.imageUrl}">`:'<p>Image unavailable</p>'}</div>`).join('')}catch(err){$('flashcards').innerHTML=`<p>${err.message}</p>`}finally{$('imagesBtn').disabled=false}});
+$('videoBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');const prompt=$('videoPrompt').value.trim();if(!prompt)return alert('Enter a video prompt.');$('videoBtn').disabled=true;$('videoStatus').classList.remove('hidden');$('videoResult').classList.add('hidden');$('videoStatus').textContent='Generating video…';try{const r=await fetch('/api/generate-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,prompt})});const j=await r.json();if(!r.ok)throw new Error(j.error);$('videoStatus').textContent=j.message;$('videoLink').href=j.videoUrl;$('videoResult').classList.remove('hidden')}catch(err){$('videoStatus').textContent=err.message}finally{$('videoBtn').disabled=false}});
+</script></body></html>
