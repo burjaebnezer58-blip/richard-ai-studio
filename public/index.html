@@ -82,7 +82,12 @@ function renderMarkdown(md){
     .replace(/\*(.+?)\*/g,"<em>$1</em>")
     .replace(/`(.+?)`/g,"<code>$1</code>");
 
-  const lines = String(md || "").replace(/\r\n/g,"\n").split("\n");
+const lines = String(md || "")
+  .replace(/\\\*/g,"*")
+  .replace(/\\#/g,"#")
+  .replace(/\\-/g,"-")
+  .replace(/\r\n/g,"\n")
+  .split("\n");
   let html = "";
   let paragraph = [];
   let list = "";
