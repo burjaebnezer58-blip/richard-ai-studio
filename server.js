@@ -105,7 +105,7 @@ files.forEach(f=>{try{fs.unlinkSync(f.path)}catch{}});
 res.json({reply,usage:user.usage,limit:plans[user.plan].monthlyLimit});}catch(e){console.error(e);(req.files||[]).forEach(f=>{try{fs.unlinkSync(f.path)}catch{}});res.status(500).json({error:"AI chat failed."});}});
 
 app.post("/api/generate-docx",async(req,res)=>{try{
-const user=getUser((req.body.email||"").toLowerCase());if(user.plan==="free")return res.status(402).json({error:"Word download requires Pro or Premium.",upgrade:true});
+const user=getUser((req.body.email||"").toLowerCase());
 const {title,content}=req.body;if(!content)return res.status(400).json({error:"No content provided."});
 const paragraphs=[new Paragraph({text:title||"Document",heading:HeadingLevel.HEADING_1})];
 content.split("\n").forEach(line=>paragraphs.push(new Paragraph({children:[new TextRun(line||"")]})));
