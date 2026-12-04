@@ -238,7 +238,10 @@
     status("Generating your resource. This may take a little while.");
     $("output").textContent = "";
     try {
-      const result = await api("/api/generate", { method: "POST", body: JSON.stringify({ prompt: makePrompt(options) }) });
+     const result = await api("/api/generate", {
+  method: "POST",
+  body: JSON.stringify(options)
+});
       state.last = { title: `${resources.find(item => item[0] === options.type)[1]} - ${options.subject} ${options.grade} - ${options.topic}`, text: result.text, type: options.type };
       $("output").textContent = result.text;
       setOutputActions(true);
