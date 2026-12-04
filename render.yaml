@@ -7,13 +7,21 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: SESSION_SECRET
+      - key: GEMINI_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: STUDIO_MODEL
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: CLAUDE_MODEL
         value: claude-sonnet-5-5
-      - key: TRUST_PROXY
-        value: "true"
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: STRIPE_PRICE_PREMIUM
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: APP_URL
+        sync: false

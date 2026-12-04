@@ -1,21 +1,26 @@
-# Richard AI Studio — Complete Latest Edition
+# Richard AI Studio
 
-Includes all generators, ESL Games & Activities Generator, AI Chat, File Upload, Basic Voice Chat, and Premium Live Voice Tutor.
+Teacher toolkit with 18 generators (lesson plans, DLPs, slides, worksheets, quizzes, rubrics, flash cards, ESL activities and games, ebooks, Excel plans, parent letters, and more), an AI chat with file upload, a voice tutor, and a Premium AI video generator.
 
-Supported uploads: PDF, images, TXT, CSV, JSON, and Markdown.
+## Choose your AI model
+Every text generator, the chat and the voice tutor work with either **Gemini** or **Claude**. The model switch sits above the resource picker. Options that are not configured are greyed out. Pictures, AI video and live voice use Gemini.
 
-Render:
-Build: npm install
-Start: npm start
+## Run locally
+    npm install
+    cp .env.example .env   # add at least one API key
+    npm start              # http://localhost:10000
+    npm test               # parser tests (no API keys needed)
 
-Environment variables:
-GEMINI_API_KEY
-STRIPE_SECRET_KEY
-STRIPE_PRICE_PRO
-STRIPE_PRICE_PREMIUM
-STRIPE_WEBHOOK_SECRET
-PHONEPE_MERCHANT_ID
-PHONEPE_SALT_KEY
-PHONEPE_SALT_INDEX
-APP_URL
-LIVE_MODEL
+## Deploy (Render)
+Build command: `npm install`. Start command: `npm start`. Health check: `/health`. Set `GEMINI_API_KEY` and/or `ANTHROPIC_API_KEY` in the environment.
+
+## Exports
+- **Word (.docx):** headings, bullets, numbered items and tables are kept as real Word structures.
+- **PDF:** headings, lists and tables laid out on A4 with page numbers. Lesson pictures are appended as pages.
+- **Excel (.xlsx):** each `SHEET n:` in the output becomes a worksheet with a styled, frozen header row. Other output becomes one "Content" sheet.
+- **PowerPoint (.pptx):** the slide outline becomes a designed deck with speaker notes, a "Try it" activity bar, and up to four Gemini pictures.
+
+## Limits to know about
+- PDF uses a built-in Latin font. To show Arabic or other scripts, set `PDF_FONT_PATH` to a TTF file.
+- Accounts and monthly usage counts are kept in memory and reset when the server restarts. A database is needed for permanent accounts.
+- Generated files are deleted from the server after about two hours.
