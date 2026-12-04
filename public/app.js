@@ -242,8 +242,8 @@
   method: "POST",
   body: JSON.stringify(options)
 });
-      state.last = { title: `${resources.find(item => item[0] === options.type)[1]} - ${options.subject} ${options.grade} - ${options.topic}`, text: result.text, type: options.type };
-      $("output").textContent = result.text;
+      text: result.result
+     $("output").textContent = result.result;
       setOutputActions(true);
       status("Generation complete. Copy, save, or export your resource.", "success");
     } catch (error) { status(error.message, "error"); }
