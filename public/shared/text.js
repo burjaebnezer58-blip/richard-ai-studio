@@ -1,4 +1,3 @@
-
 // Dependency-free text helpers shared by the browser and the server.
 // Used for on-screen rendering, Word/PDF layout, and Excel row parsing.
 
