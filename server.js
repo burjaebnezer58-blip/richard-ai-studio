@@ -217,23 +217,79 @@ function cleanupUploads(files) {
   for (const f of files) { try { fs.unlinkSync(f.path); } catch {} }
 }
 
+
 app.post("/api/chat", upload.array("files", 5), async (req, res) => {
   const files = req.files || [];
   try {
     const email = emailOf(req);
-    if (!validEmail(email)) { cleanupUploads(files); return fail(res, 400, "Sign in first."); }
+    if (!validEmail(email)) {
+      cleanupUploads(files);
+      return fail(res, 400, "Sign in first.");
+    }
+
     const message = String(req.body.message || "").slice(0, 4000).trim();
-    if (!message && !files.length) return fail(res, 400, "Type a message or upload a file.");
+    if (!message && !files.length) {
+      cleanupUploads(files);
+      return fail(res, 400, "Type a message or upload a file.");
+    }
+
     const user = getUser(email);
+
     if (user.chatUsage >= plans[user.plan].chatLimit) {
-  cleanupUploads(files);
-  return fail(res, 402, "Free AI Chat limit reached. Please upgrade.", { upgrade: true });
-}
-  const plans = {
-  free: { monthlyLimit: 6, chatLimit: 30 },
-  pro: { monthlyLimit: Infinity, chatLimit: Infinity },
-  premium: { monthlyLimit: Infinity, chatLimit: Infinity }
-};
+      cleanupUploads(files);
+      return fail(res, 402, "Free AI Chat limit reached. Please upgrade.", { upgrade: true });
+    }
+
+    const provider = AI.resolveProvider(req.body.provider);
+    if (!provider) {
+      cleanupUploads(files);
+      return fail(res, 503, "No AI provider is configured.");
+    }
+
+    let history = req.body.history;
+    if (typeof history === "string") {
+      try {
+        history = JSON.parse(history);
+      } catch {
+        history = [];
+      }
+    }
+
+    const messages = buildMessages(
+      history,
+      message || "Please review the attached file(s).",
+      files
+    );
+
+    const reply = await AI.generateText({
+      provider,
+      system: CHAT_SYSTEM,
+      messages,
+      maxTokens: 4096
+    });
+
+    user.chatUsage++;
+    cleanupUploads(files);
+
+    res.json({
+      reply: reply || "I could not create a response. Please try again.",
+      provider,
+      usage: user.chatUsage,
+      limit: plans[user.plan].chatLimit
+    });
+  } catch (e) {
+    console.error(e);
+    cleanupUploads(files);
+    fail(
+      res,
+      500,
+      e.message && /not configured/.test(e.message)
+        ? e.message
+        : "AI chat failed. Please try again."
+    );
+  }
+});
+
     const messages = buildMessages(history, message || "Please review the attached file(s).", files);
     const reply = await AI.generateText({ provider, system: CHAT_SYSTEM, messages, maxTokens: 4096 });
     if (user.plan === "free") user.usage++;
