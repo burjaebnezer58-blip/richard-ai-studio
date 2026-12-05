@@ -65,7 +65,14 @@ function getUser(email) {
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
 const emailOf = req => String(req.body?.email || req.query?.email || "").toLowerCase().trim();
 const validEmail = e => e.includes("@") && e.length <= 254;
-const publicUser = u => ({ email: u.email, plan: u.plan, usage: u.usage, limit: plans[u.plan].monthlyLimit });
+const publicUser = u => ({
+  email: u.email,
+  plan: u.plan,
+  usage: u.usage,
+  limit: plans[u.plan].monthlyLimit,
+  chatUsage: u.chatUsage,
+  chatLimit: plans[u.plan].chatLimit
+});
 const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
 
 // Remove generated downloads and uploads older than two hours so the free host disk never fills up.
@@ -184,7 +191,7 @@ app.post("/api/generate", async (req, res) => {
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
-    if (user.plan === "free") user.usage++;
+    user.chatUsage++;
     res.json({ result: text, provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -231,8 +238,12 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     const reply = await AI.generateText({ provider, system: CHAT_SYSTEM, messages, maxTokens: 4096 });
     if (user.plan === "free") user.usage++;
     cleanupUploads(files);
-    res.json({ reply: reply || "I could not create a response. Please try again.", provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
-  } catch (e) {
+    res.json({
+  reply: reply || "I could not create a response. Please try again.",
+  provider,
+  usage: user.chatUsage,
+  limit: plans[user.plan].chatLimit
+});
     console.error(e);
     cleanupUploads(files);
     fail(res, 500, e.message && /not configured/.test(e.message) ? e.message : "AI chat failed. Please try again.");
