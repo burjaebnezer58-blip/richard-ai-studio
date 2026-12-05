@@ -184,7 +184,7 @@ alert('JavaScript reached the Sign In section');$('signInBtn').addEventListener(
     });
 
     const j = await r.json();
-
+onst j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)}
     if (!r.ok) {
       alert(j.error || 'Sign in failed.');
       return;
@@ -195,7 +195,7 @@ alert('JavaScript reached the Sign In section');$('signInBtn').addEventListener(
   } catch (err) {
     alert('Connection error: ' + err.message);
   }
-});,async()=>{const email=$('email').value.trim();if(!email)return alert('Enter your email.');const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)});
+});,});const j=await r.json();if(!r.ok)return alert(j.error);userEmail=email;alert(`Signed in as ${j.user.email}`)});
 $('generateBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');currentType=document.querySelector('input[name=generator]:checked').value;$('generateBtn').disabled=true;$('status').classList.remove('hidden');$('output').classList.add('hidden');$('flashcards').innerHTML='';$('status').textContent='Generating…';try{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,type:currentType,subject:$('subject').value,topic:$('topic').value,grade:$('grade').value,duration:$('duration').value,language:$('language').value,classSize:$('classSize').value,needs:$('needs').value,count:$('activityCount').value,task:$('extra').value,title:$('topic').value,audience:$('grade').value,level:$('language').value,chapters:5,purpose:$('extra').value||'Teach the topic clearly'})});const j=await r.json();if(!r.ok)throw new Error(j.error);currentTitle=$('topic').value;currentText=j.result;if(currentType==='flashcards'){currentFlashcards=(j.result.match(/CARD\s+\d+[\s\S]*?(?=CARD\s+\d+|$)/gi)||[]).map(b=>({front:(b.match(/Front:\s*(.+)/i)||[])[1]||'',back:(b.match(/Back:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''})).filter(c=>c.front)}$('output').innerHTML=renderMarkdown(j.result);
 
 const visualPrompts = [...j.result.matchAll(/(?:VISUAL PROMPT|Image prompt):\s*(.+)/gi)]
@@ -203,7 +203,7 @@ const visualPrompts = [...j.result.matchAll(/(?:VISUAL PROMPT|Image prompt):\s*(
   .filter(Boolean);
 
 $('lessonVisuals').innerHTML = visualPrompts.length
-  ? '<h3>Suggested Illustrations</h3>' +
+  ? '<h3>Suggested Ilustrations</h3>' +
     visualPrompts.map((p,i) =>
       `<div class="flashcard"><strong>Illustration ${i+1}</strong><p>${escapeHtml(p)}</p></div>`
     ).join('')
