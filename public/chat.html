@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Richard AI Studio - AI Chat</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #172033;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: white;
+      padding: 18px;
+      text-align: center;
+    }
+    .container {
+      max-width: 850px;
+      margin: 25px auto;
+      padding: 15px;
+    }
+    #messages {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      min-height: 400px;
+      max-height: 60vh;
+      overflow-y: auto;
+      box-shadow: 0 2px 10px #0001;
+    }
+    .message {
+      padding: 12px 15px;
+      margin: 10px 0;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .user { background: #dbeafe; margin-left: 12%; }
+    .assistant { background: #f1f5f9; margin-right: 12%; }
+    .controls { display: flex; gap: 10px; margin-top: 15px; }
+    textarea {
+      flex: 1;
+      min-height: 65px;
+      padding: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font: inherit;
+      resize: vertical;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      background: #2563eb;
+      color: white;
+      padding: 12px 22px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    #status { margin: 12px 2px; color: #475569; }
+    .toplink { color: white; }
+    @media(max-width:600px) {
+      .controls { flex-direction: column; }
+      .user { margin-left: 3%; }
+      .assistant { margin-right: 3%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Richard AI Studio</h2>
+    <p>AI Chat Assistant</p>
+    <a class="toplink" href="/">Back to Home</a>
+  </header>
+
+  <main class="container">
+    <div id="messages">
+      <div class="message assistant">
+        Hello! I am Richard AI. How can I help you today?
+      </div>
+    </div>
+
+    <div id="status"></div>
+
+    <div class="controls">
+      <textarea id="message" placeholder="Type your message here..."></textarea>
+      <button id="sendBtn">Send</button>
+    </div>
+  </main>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const input = document.getElementById("message");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusEl = document.getElementById("status");
+    const history = [];
+
+    function addMessage(role, content) {
+      const div = document.createElement("div");
+      div.className = "message " + role;
+      div.textContent = content;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const message = input.value.trim();
+      if (!message) return;
+
+      const email = localStorage.getItem("userEmail") || "";
+      if (!email) {
+        statusEl.textContent = "Please sign in on the home page first, then return to AI Chat.";
+        return;
+      }
+
+      addMessage("user", message);
+      history.push({ role: "user", content: message });
+      input.value = "";
+      sendBtn.disabled = true;
+      statusEl.textContent = "Richard AI is thinking...";
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            message,
+            history: history.slice(0, -1)
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || data.message || "Chat request failed.");
+        }
+
+        const reply = data.reply || "I could not create a response. Please try again.";
+        addMessage("assistant", reply);
+        history.push({ role: "assistant", content: reply });
+        statusEl.textContent = "";
+      } catch (error) {
+        statusEl.textContent = "Error: " + error.message;
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+  </script>
+</body>
+</html>
