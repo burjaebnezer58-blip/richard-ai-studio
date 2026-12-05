@@ -240,15 +240,17 @@ app.post("/api/generate", async (req, res) => {
 // ---------- chat and voice ----------
 function buildMessages(history, message, files) {
   const past = (Array.isArray(history) ? history : []).slice(-12).map(h => ({
-    role: h.role === "ai" ? "assistant" : "user",
-    text: String(h.text || "").slice(0, 4000)
-  })).filter(h => h.text);
-  const attachments = files.map(f => ({
-    name: f.originalname,
-    mime: f.mimetype || "application/octet-stream",
-    data: fs.readFileSync(f.path).toString("base64")
-  }));
-  return [...past, { role: "user", text: message, files: attachments }];
+  role: h.role === "assistant" || h.role === "ai" ? "assistant" : "user",
+  text: String(h.text || h.content || "").slice(0, 4000)
+})).filter(h => h.text);
+
+const attachments = files.map(f => ({
+  name: f.originalname,
+  mime: f.mimetype || "application/octet-stream",
+  data: fs.readFileSync(f.path).toString("base64")
+}));
+
+return [...past, { role: "user", text: message, files: attachments }];
 }
 
 function cleanupUploads(files) {
