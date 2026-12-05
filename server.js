@@ -195,7 +195,7 @@ app.post("/api/generate", async (req, res) => {
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
-    user.chatUsage++;
+   if (user.plan === "free") user.usage++;
     res.json({ result: text, provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
