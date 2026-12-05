@@ -218,7 +218,10 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     const message = String(req.body.message || "").slice(0, 4000).trim();
     if (!message && !files.length) return fail(res, 400, "Type a message or upload a file.");
     const user = getUser(email);
-    if (!canGenerate(user)) { cleanupUploads(files); return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true }); }
+    if (user.chatUsage >= plans[user.plan].chatLimit) {
+  cleanupUploads(files);
+  return fail(res, 402, "Free AI Chat limit reached. Please upgrade.", { upgrade: true });
+}
   const plans = {
   free: { monthlyLimit: 6, chatLimit: 30 },
   pro: { monthlyLimit: Infinity, chatLimit: Infinity },
