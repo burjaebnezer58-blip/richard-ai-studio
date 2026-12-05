@@ -53,9 +53,13 @@ const plans = { free: { monthlyLimit: 6 }, pro: { monthlyLimit: Infinity }, prem
 const users = new Map();
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
 function getUser(email) {
-  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, period: currentPeriod() });
+  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, period: currentPeriod() });
   const u = users.get(email);
-  if (u.period !== currentPeriod()) { u.period = currentPeriod(); u.usage = 0; }
+  if (u.period !== currentPeriod()) {
+  u.period = currentPeriod();
+  u.usage = 0;
+  u.chatUsage = 0;
+}
   return u;
 }
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
