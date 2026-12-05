@@ -94,7 +94,14 @@ setInterval(() => {
 app.get("/", (req, res) => res.sendFile(path.join(PUBLIC, "index.html")));
 app.get("/voice.html", (req, res) => res.sendFile(path.join(PUBLIC, "voice.html")));
 app.get("/chat.html", (req, res) => res.sendFile(path.join(PUBLIC, "chat.html")));
-app.get("/health", (req, res) => res.json({ status: "ok" }));
+app.get("/health", async (req, res) => {
+  res.json({
+    ok: true,
+    model: process.env.GEMINI_MODEL || "not configured",
+    database: process.env.DATABASE_URL ? "configured" : "not configured",
+    timestamp: new Date().toISOString()
+  });
+});
 
 app.get("/api/providers", (req, res) => res.json(AI.providerStatus()));
 
