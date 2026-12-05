@@ -49,7 +49,11 @@ app.use(express.static(PUBLIC, {
 }));
 
 // ---------- users, plans and usage (in memory; resets on restart) ----------
-const plans = { free: { monthlyLimit: 6 }, pro: { monthlyLimit: Infinity }, premium: { monthlyLimit: Infinity } };
+const plans = {
+  free: { monthlyLimit: 6, chatLimit: 30 },
+  pro: { monthlyLimit: Infinity, chatLimit: Infinity },
+  premium: { monthlyLimit: Infinity, chatLimit: Infinity }
+};
 const users = new Map();
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
 function getUser(email) {
@@ -290,21 +294,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
   }
 });
 
-    const messages = buildMessages(history, message || "Please review the attached file(s).", files);
-    const reply = await AI.generateText({ provider, system: CHAT_SYSTEM, messages, maxTokens: 4096 });
-    if (user.plan === "free") user.usage++;
-    cleanupUploads(files);
-    res.json({
-  reply: reply || "I could not create a response. Please try again.",
-  provider,
-  usage: user.chatUsage,
-  limit: plans[user.plan].chatLimit
-});
-    console.error(e);
-    cleanupUploads(files);
-    fail(res, 500, e.message && /not configured/.test(e.message) ? e.message : "AI chat failed. Please try again.");
-  }
-});
+   
 
 const voiceLimits = { free: 5, pro: 100, premium: Infinity };
 const voiceUsage = new Map();
