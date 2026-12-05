@@ -49,7 +49,7 @@ app.use(express.static(PUBLIC, {
 }));
 
 // ---------- users, plans and usage (in memory; resets on restart) ----------
-const plans = { free: { monthlyLimit: 3 }, pro: { monthlyLimit: Infinity }, premium: { monthlyLimit: Infinity } };
+const plans = { free: { monthlyLimit: 6 }, pro: { monthlyLimit: Infinity }, premium: { monthlyLimit: Infinity } };
 const users = new Map();
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
 function getUser(email) {
