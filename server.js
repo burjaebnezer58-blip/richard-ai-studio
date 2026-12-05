@@ -215,11 +215,11 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     if (!message && !files.length) return fail(res, 400, "Type a message or upload a file.");
     const user = getUser(email);
     if (!canGenerate(user)) { cleanupUploads(files); return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true }); }
-    const provider = AI.resolveProvider(req.body.provider);
-    if (!provider) { cleanupUploads(files); return fail(res, 503, "No AI provider is configured."); }
-
-    let history = req.body.history;
-    if (typeof history === "string") { try { history = JSON.parse(history); } catch { history = []; } }
+  const plans = {
+  free: { monthlyLimit: 6, chatLimit: 30 },
+  pro: { monthlyLimit: Infinity, chatLimit: Infinity },
+  premium: { monthlyLimit: Infinity, chatLimit: Infinity }
+};
     const messages = buildMessages(history, message || "Please review the attached file(s).", files);
     const reply = await AI.generateText({ provider, system: CHAT_SYSTEM, messages, maxTokens: 4096 });
     if (user.plan === "free") user.usage++;
