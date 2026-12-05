@@ -70,7 +70,15 @@ margin:24px 0 12px;
 <script>
 let userEmail='',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
 const $=id=>document.getElementById(id);
-function renderMarkdown(md){
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+}function renderMarkdown(md){
   const escapeHTML = s => s
     .replace(/&/g,"&amp;")
     .replace(/</g,"&lt;")
