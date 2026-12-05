@@ -106,9 +106,43 @@ app.post("/api/auth", (req, res) => {
 
 app.get("/api/plans", (req, res) => res.json({
   plans: [
-    { id: "free", name: "Free", price: 0, features: ["3 generations per month", "5 basic voice messages per day", "AI chat", "Upload text, PDF, and image files"] },
-    { id: "pro", name: "Pro", price: 199, features: ["Unlimited generators", "100 voice messages per day", "AI chat with files", "PDF, Word, Excel, PPT downloads", "Flash-card images", "Ebooks"] },
-    { id: "premium", name: "Premium", price: 499, features: ["Everything in Pro", "Unlimited basic voice chat", "Premium Live Voice Tutor", "AI video generation", "Priority support"] }
+    {
+      id: "free",
+      name: "Free",
+      price: 0,
+      features: [
+        "6 generations per month",
+        "30 AI chat messages per month",
+        "5 basic voice messages per day",
+        "AI chat",
+        "Upload text, PDF, and image files"
+      ]
+    },
+    {
+      id: "pro",
+      name: "Pro",
+      price: 199,
+      features: [
+        "Unlimited generators",
+        "100 voice messages per day",
+        "AI chat with files",
+        "PDF, Word, Excel, PPT downloads",
+        "Flash-card images",
+        "Ebooks"
+      ]
+    },
+    {
+      id: "premium",
+      name: "Premium",
+      price: 499,
+      features: [
+        "Everything in Pro",
+        "Unlimited basic voice chat",
+        "Premium Live Voice Tutor",
+        "AI video generation",
+        "Priority support"
+      ]
+    }
   ]
 }));
 
