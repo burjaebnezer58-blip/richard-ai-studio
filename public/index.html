@@ -78,6 +78,7 @@ function escapeHtml(value) {
     '"': '&quot;',
     "'": '&#39;'
   })[char]);
+}
 }function renderMarkdown(md){
   const escapeHTML = s => s
     .replace(/&/g,"&amp;")
