@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Chat | Richard AI Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f6fb;
+      color: #172033;
+    }
+    header {
+      background: #1e3a8a;
+      color: white;
+      padding: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header a { color: white; text-decoration: none; }
+    main {
+      max-width: 850px;
+      margin: 25px auto;
+      padding: 16px;
+    }
+    #chat {
+      background: white;
+      border-radius: 12px;
+      padding: 18px;
+      min-height: 420px;
+      max-height: 65vh;
+      overflow-y: auto;
+      box-shadow: 0 2px 12px #0001;
+    }
+    .message {
+      padding: 12px 15px;
+      margin: 10px 0;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .user { background: #dbeafe; margin-left: 12%; }
+    .assistant { background: #f1f5f9; margin-right: 12%; }
+    form { display: flex; gap: 10px; margin-top: 15px; }
+    textarea {
+      flex: 1;
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      resize: vertical;
+      font: inherit;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 20px;
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    #status { color: #64748b; margin-top: 10px; }
+    #usage { font-size: 13px; color: #64748b; margin: 12px 0; }
+    @media(max-width:600px) {
+      form { flex-direction: column; }
+      .user, .assistant { margin-left: 0; margin-right: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Richard AI Studio – AI Chat</strong>
+    <a href="/">Home</a>
+  </header>
+
+  <main>
+    <div id="usage">Free plan: 30 AI Chat messages per month.</div>
+    <div id="chat" aria-live="polite">
+      <div class="message assistant">Hello! I'm your Richard AI Studio assistant. How can I help you today?</div>
+    </div>
+
+    <form id="form">
+      <textarea id="message" rows="2" placeholder="Ask me anything..." required></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+    <div id="status"></div>
+  </main>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("message");
+    const send = document.getElementById("send");
+    const status = document.getElementById("status");
+    const history = [];
+
+    function addMessage(role, text) {
+      const item = document.createElement("div");
+      item.className = "message " + role;
+      item.textContent = text;
+      chat.appendChild(item);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage("user", message);
+      input.value = "";
+      send.disabled = true;
+      status.textContent = "Richard AI is thinking...";
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: localStorage.getItem("userEmail") || "",
+            message,
+            history
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Chat request failed.");
+        }
+
+        const reply = data.reply || "No response received.";
+        addMessage("assistant", reply);
+        history.push(
+          { role: "user", content: message },
+          { role: "assistant", content: reply }
+        );
+
+        if (data.usage !== undefined && data.limit !== undefined) {
+          document.getElementById("usage").textContent =
+            "AI Chat usage: " + data.usage + " / " + data.limit + " messages this month.";
+        }
+        status.textContent = "";
+      } catch (error) {
+        addMessage("assistant", "Sorry: " + error.message);
+        status.textContent = "Please try again.";
+      } finally {
+        send.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
