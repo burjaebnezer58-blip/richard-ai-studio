@@ -253,7 +253,19 @@
         const reply = data.reply || "I could not create a response. Please try again.";
         addMessage("assistant", reply);
         history.push({ role: "assistant", content: reply });
+        if (data.image) {
+          const picDiv = document.createElement("div");
+          picDiv.className = "message assistant";
+          const img = document.createElement("img");
+          img.src = data.image;
+          img.style.maxWidth = "100%";
+          img.style.borderRadius = "10px";
+          picDiv.appendChild(img);
+          messagesEl.appendChild(picDiv);
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
         statusEl.textContent = "";
+        if (data.imageError) statusEl.textContent = data.imageError;
       } catch (error) {
         statusEl.textContent = "Error: " + error.message;
       } finally {
