@@ -50,19 +50,20 @@ app.use(express.static(PUBLIC, {
 
 // ---------- users, plans and usage (in memory; resets on restart) ----------
 const plans = {
-  free: { monthlyLimit: 6, chatLimit: 30 },
-  pro: { monthlyLimit: Infinity, chatLimit: Infinity },
-  premium: { monthlyLimit: Infinity, chatLimit: Infinity }
+  free: { monthlyLimit: 6, chatLimit: 30, videoLimit: 6 },
+  pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity },
+  premium: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity }
 };
 const users = new Map();
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
 function getUser(email) {
-  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, period: currentPeriod() });
+  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, videoUsage: 0, period: currentPeriod() });
   const u = users.get(email);
   if (u.period !== currentPeriod()) {
   u.period = currentPeriod();
   u.usage = 0;
   u.chatUsage = 0;
+  u.videoUsage = 0;
 }
   return u;
 }
@@ -75,7 +76,9 @@ const publicUser = u => ({
   usage: u.usage,
   limit: plans[u.plan].monthlyLimit,
   chatUsage: u.chatUsage,
-  chatLimit: plans[u.plan].chatLimit
+  chatLimit: plans[u.plan].chatLimit,
+  videoUsage: u.videoUsage || 0,
+  videoLimit: plans[u.plan].videoLimit
 });
 const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
 
@@ -119,10 +122,12 @@ app.get("/api/plans", (req, res) => res.json({
       price: 0,
       features: [
         "6 generations per month",
+        "6 AI videos per month",
         "30 AI chat messages per month",
         "5 basic voice messages per day",
         "AI chat",
-        "Upload text, PDF, and image files"
+        "Upload text, PDF, and image files",
+        "Lesson and flashcard illustrations (counted in your 6 monthly generations)"
       ]
     },
     {
@@ -146,7 +151,7 @@ app.get("/api/plans", (req, res) => res.json({
         "Everything in Pro",
         "Unlimited basic voice chat",
         "Premium Live Voice Tutor",
-        "AI video generation",
+        "Unlimited AI video generation",
         "Priority support"
       ]
     }
@@ -254,6 +259,152 @@ app.post("/api/generate", async (req, res) => {
   } catch (e) {
     console.error(e);
     fail(res, 500, e.message && /not configured/.test(e.message) ? e.message : "AI generation failed. Please try again.");
+  }
+});
+
+
+// ---------- one prompt -> only the outputs the teacher asks for ----------
+const ROUTE_TYPES = {
+  "lesson-plan": "a full lesson plan",
+  "dlp": "a daily lesson plan (DLP)",
+  "slides": "a slide deck / PowerPoint outline",
+  "notes": "student notes",
+  "flashcards": "flash cards",
+  "rubric": "a rubric",
+  "question-paper": "a test or question paper",
+  "worksheet": "a printable worksheet",
+  "quiz": "a multiple-choice quiz",
+  "reading": "a reading passage with comprehension questions",
+  "story": "a story",
+  "game": "a classroom game",
+  "project": "a classroom project",
+  "esl-activities": "ESL activities",
+  "esl-games": "ESL games",
+  "ebook": "an ebook",
+  "excel-sheet": "an Excel plan",
+  "parent-letter": "a parent letter"
+};
+const ROUTER_SYSTEM = `You read a teacher's request and decide which teaching materials they are asking for.
+Reply with JSON only, no preamble, no Markdown. Use this shape:
+{"subject":"","topic":"","grade":"","duration":"","country":"","curriculum":"","types":[]}
+"types" must contain only keys from this list, and only the ones the request asks for or clearly needs:
+${Object.entries(ROUTE_TYPES).map(([k, v]) => `"${k}" = ${v}`).join("\n")}
+If the request names no specific material, use ["lesson-plan"]. Use "country" and "curriculum" only if the request names them; otherwise leave them empty. Never return more than 4 types.`;
+
+function parseRouterJson(raw) {
+  const text = String(raw || "").replace(/```json|```/gi, "");
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < 0) return null;
+  try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
+}
+
+// Turns one uploaded file into something the AI can read. Returns null for unsupported types.
+const SMART_TEXT_EXT = new Set([".txt", ".md", ".csv", ".tsv", ".json", ".html", ".htm", ".xml"]);
+const SMART_IMAGE_EXT = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+async function fileForAI(f) {
+  const name = f.originalname;
+  const ext = path.extname(name).toLowerCase();
+  const buf = fs.readFileSync(f.path);
+  if (SMART_TEXT_EXT.has(ext)) return { name, mime: "text/plain", data: buf.toString("base64") };
+  if (ext === ".pdf") return { name, mime: "application/pdf", data: buf.toString("base64") };
+  if (SMART_IMAGE_EXT[ext]) return { name, mime: SMART_IMAGE_EXT[ext], data: buf.toString("base64") };
+  if (ext === ".xlsx") {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const lines = [];
+    wb.eachSheet(ws => {
+      lines.push(`SHEET: ${ws.name}`);
+      ws.eachRow(row => {
+        lines.push(row.values.slice(1).map(v => (v && typeof v === "object") ? (v.text ?? v.result ?? "") : (v ?? "")).join("\t"));
+      });
+    });
+    return { name, mime: "text/plain", data: Buffer.from(lines.join("\n")).toString("base64") };
+  }
+  return null;
+}
+
+const smartUpload = (req, res, next) => upload.array("files", 5)(req, res, err => {
+  if (err) return fail(res, 400, err.code === "LIMIT_FILE_SIZE" ? "Each file must be 20 MB or smaller." : "Could not read the uploaded files.");
+  next();
+});
+
+app.post("/api/smart-generate", smartUpload, async (req, res) => {
+  const uploaded = req.files || [];
+  try {
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
+    const prompt = String(req.body.prompt || "").trim().slice(0, 3000);
+
+    // Read the uploads into memory, then delete the temporary copies.
+    const attachments = [];
+    const rejected = [];
+    for (const f of uploaded) {
+      const a = await fileForAI(f).catch(() => null);
+      if (a) attachments.push(a); else rejected.push(f.originalname);
+    }
+    cleanupUploads(uploaded);
+
+    if (prompt.length < 5 && !attachments.length) {
+      return fail(res, 400, "Describe what you need, or attach a file, for example a PDF of your notes.");
+    }
+    if (!attachments.length && !prompt) return fail(res, 400, "Describe what you need.");
+    const request = prompt || "Make the teaching materials I need from the attached file(s).";
+
+    const provider = AI.resolveProvider(req.body.provider);
+    if (!provider) return fail(res, 503, "No AI provider is configured. Add GEMINI_API_KEY or ANTHROPIC_API_KEY.");
+
+    // 1. Decide which outputs the request asks for.
+    const routed = parseRouterJson(await AI.generateText({
+      provider, system: ROUTER_SYSTEM, messages: [{ role: "user", text: request, files: attachments }], maxTokens: 512
+    }));
+    const requested = Array.isArray(routed?.types) ? routed.types.filter(t => generators[t]) : [];
+    let types = [...new Set(requested)].slice(0, 4);
+    if (!types.length) types = ["lesson-plan"];
+
+    // 2. Respect the free monthly limit, one generation per output.
+    const remaining = user.plan === "free" ? Math.max(0, plans.free.monthlyLimit - user.usage) : Infinity;
+    if (remaining === 0) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
+    const skipped = types.slice(remaining);
+    types = types.slice(0, remaining);
+
+    // 3. Make each output from the request and the attached files (two at a time).
+    const d = {
+      subject: routed?.subject || "", topic: routed?.topic || request, grade: routed?.grade || "",
+      country: String(req.body.country || routed?.country || "").slice(0, 100),
+      curriculum: String(req.body.curriculum || routed?.curriculum || "").slice(0, 200),
+      duration: routed?.duration || "", language: "English", classSize: "", needs: "",
+      count: 10, task: request, title: routed?.topic || request, audience: routed?.grade || "",
+      level: "English", chapters: 5, purpose: request
+    };
+    const sourceNote = attachments.length
+      ? "Use the attached file(s) as the main source material. Keep their facts, names and wording where they fit the request.\n\n"
+      : "";
+    const results = await mapLimit(types, 2, async type => {
+      const raw = await AI.generateText({
+        provider,
+        system: GEN_SYSTEM,
+        messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d)}`, files: attachments }],
+        maxTokens: 8192
+      });
+      if (user.plan === "free") user.usage++;
+      return { type, label: ROUTE_TYPES[type], result: cleanGeneratedText(raw) };
+    });
+
+    res.json({
+      understood: { subject: d.subject, topic: d.topic, grade: d.grade, country: d.country, curriculum: d.curriculum },
+      attached: attachments.map(a => a.name),
+      rejected,
+      results: results.filter(r => r.result),
+      skipped: skipped.map(t => ROUTE_TYPES[t]),
+      usage: user.usage,
+      limit: plans[user.plan].monthlyLimit
+    });
+  } catch (e) {
+    console.error(e);
+    cleanupUploads(uploaded);
+    fail(res, 500, "Could not create your materials. Please try again.");
   }
 });
 
@@ -654,13 +805,16 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
+    if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const cards = (Array.isArray(req.body.flashcards) ? req.body.flashcards : []).slice(0, 12);
     if (!cards.length) return fail(res, 400, "No flashcards provided.");
     const images = await mapLimit(cards, 4, async c => AI.generateImage(
       `Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`
     ));
-    res.json({ images: cards.map((c, i) => ({ index: i, front: c.front, imageUrl: images[i] || null })) });
+    if (images.some(Boolean) && user.plan === "free") user.usage++;
+    res.json({ images: cards.map((c, i) => ({ index: i, front: c.front, imageUrl: images[i] || null })), usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
     fail(res, 500, "Image generation failed.");
@@ -698,11 +852,14 @@ app.post("/api/generate-video", async (req, res) => {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const user = getUser(email);
-    if (user.plan !== "premium") return fail(res, 402, "AI video generation requires Premium.", { upgrade: true });
+    if (user.videoUsage >= plans[user.plan].videoLimit) {
+      return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
+    }
     if (!AI.gemini) return fail(res, 503, "Video generation needs GEMINI_API_KEY.");
     const prompt = String(req.body.prompt || "").trim();
     if (prompt.length < 10) return fail(res, 400, "Enter a detailed video prompt.");
     const op = await AI.gemini.models.generateVideos({ model: AI.MODELS.video, prompt: prompt.slice(0, 2000) });
+    user.videoUsage = (user.videoUsage || 0) + 1;
     const id = crypto.randomBytes(12).toString("hex");
     videoJobs.set(id, { email, op, videoUrl: null, error: null, created: Date.now() });
     res.json({ jobId: id, message: "Video generation started. This can take a few minutes." });
