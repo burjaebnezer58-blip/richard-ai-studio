@@ -36,3 +36,4 @@ CREATE INDEX IF NOT EXISTS generations_user_day ON generations (user_id, created
 -- Track which AI provider produced each generation (claude or gemini)
 ALTER TABLE generations ADD COLUMN IF NOT EXISTS provider text;
 
+
