@@ -21,9 +21,10 @@ margin:24px 0 12px;
 #output table{border-collapse:collapse;width:100%;margin:15px 0}
 #output th,#output td{border:1px solid #cbd5e1;padding:10px;text-align:left}
 #output th{background:#eff6ff}
-#output hr{border:0;border-top:1px solid #cbd5e1;margin:20px 0}lashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}</style></head>
+#output hr{border:0;border-top:1px solid #cbd5e1;margin:20px 0}
+.flashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}</style></head>
 <body><header><h1>Richard AI Studio</h1><div><a href="/chat.html">💬 AI Chat</a><a href="/voice.html">🎤 AI Voice Tutor</a></div></header><main>
-<div class="card"><h2>Sign in</h2><label>Email</label><input id="email" placeholder="your@email.com"><button id="signInBtn" type="button">Sign in / Continue</button></div>
+<div class="card"><h2>Sign in</h2><label>Email</label><input id="email" placeholder="your@email.com"><button id="signInBtn" type="button">Sign in / Continue</button><p id="authStatus" style="margin:10px 0 0;font-size:14px"></p></div>
 <div class="card"><h2>Choose a generator</h2>
 <div class="tools">
 <label><input type="radio" name="generator" value="lesson-plan" checked>Lesson plan</label>
@@ -65,12 +66,14 @@ margin:24px 0 12px;
 <div id="lessonVisuals" class="flashcards" style="margin-top:15px"></div>
 <div id="flashcards" class="flashcards"></div>
 </div>
-<div class="card"><h2>AI Video Generator</h2><label>Video prompt</label><textarea id="videoPrompt" rows="4" placeholder="Create a 30-second educational video about the water cycle."></textarea><button id="videoBtn" type="button">Generate Video</button><div id="videoStatus" class="hidden" style="margin-top:15px"></div><div id="videoResult" class="hidden" style="margin-top:15px"><a id="videoLink" href="#" target="_blank" rel="noopener">Open or download generated video</a></div></div>
+<div class="card"><h2>Curriculum and country</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Pick the curriculum your school follows. Every plan, slide and worksheet will be aligned to it. For exact curriculum codes, check the official syllabus.</p><label>Country</label><input id="country" placeholder="For example: Qatar"><label>Curriculum</label><select id="curriculum"><option value="">Choose a curriculum (optional)</option><optgroup label="India"><option>CBSE (India)</option><option>ICSE / CISCE (India)</option><option>State Board (India)</option><option>NIOS (India)</option></optgroup><optgroup label="Gulf and Middle East"><option>Qatar MoEHE</option><option>UAE Ministry of Education</option><option>Saudi Arabia national curriculum</option><option>Kuwait national curriculum</option><option>Oman national curriculum</option><option>Bahrain national curriculum</option><option>Jordan national curriculum</option><option>Egypt national curriculum</option></optgroup><optgroup label="Africa"><option>Nigeria (NERDC)</option><option>Ghana (NaCCA)</option><option>Kenya (CBC)</option><option>South Africa (CAPS)</option><option>Uganda (NCDC)</option><option>Tanzania (NECTA)</option><option>Ethiopia national curriculum</option><option>Rwanda (CBC)</option><option>Zambia (CDC)</option><option>Zimbabwe (ZIMSEC)</option></optgroup><optgroup label="Asia and Pacific"><option>Singapore MOE</option><option>Malaysia (KSSM)</option><option>Indonesia (Kurikulum Merdeka)</option><option>Philippines (K-12)</option><option>Vietnam national curriculum</option><option>Thailand (Basic Education Core)</option><option>Hong Kong (NSS / Key Learning Area)</option><option>China national curriculum</option><option>Japan (Course of Study)</option><option>South Korea (2022 curriculum)</option><option>Pakistan national curriculum</option><option>Bangladesh (NCTB)</option><option>Sri Lanka (NEC)</option><option>Nepal (CDC)</option><option>Australian Curriculum</option><option>New Zealand Curriculum</option></optgroup><optgroup label="Europe"><option>England National Curriculum</option><option>Scotland (Curriculum for Excellence)</option><option>Wales (Curriculum for Wales)</option><option>Northern Ireland (CCEA)</option><option>Ireland (Junior / Senior Cycle)</option><option>France (programmes nationaux)</option><option>Germany (Länder curriculum)</option><option>Spain (LOMLOE)</option><option>Italy (Indicazioni nazionali)</option><option>Netherlands (kerndoelen)</option><option>Finland national core curriculum</option><option>Poland national core curriculum</option></optgroup><optgroup label="Americas"><option>US Common Core</option><option>US state standards</option><option>NGSS (US science)</option><option>Ontario (Canada)</option><option>Other Canadian provincial curriculum</option><option>Mexico (SEP)</option><option>Brazil (BNCC)</option><option>Argentina national curriculum</option><option>Chile (Bases Curriculares)</option><option>Colombia (Estándares básicos)</option><option>Peru (CNEB)</option></optgroup><optgroup label="International programmes"><option>IB Primary Years (PYP)</option><option>IB Middle Years (MYP)</option><option>IB Diploma (DP)</option><option>IB Career-related (CP)</option><option>Cambridge Primary</option><option>Cambridge Lower Secondary</option><option>Cambridge IGCSE</option><option>Cambridge A Level</option><option>Edexcel (UK)</option><option>AQA (UK)</option><option>OCR (UK)</option><option>Montessori</option><option>Reggio Emilia approach</option></optgroup><option value="__custom">Other: type my own</option></select><input id="customCurriculum" class="hidden" placeholder="Type your curriculum or syllabus name"></div>
+<div class="card"><h2>One prompt, all the materials you need</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Describe what you need. The studio makes only the materials you ask for, such as a lesson plan, slides or a worksheet.</p><textarea id="smartPrompt" rows="3" placeholder="Example: Grade 5 English lesson plan and slides on the present tense"></textarea><label style="display:block;margin-top:10px">Attach files (optional): PDF, images, text, CSV, Excel (.xlsx). Up to 5 files, 20 MB each.</label><input id="smartFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.xlsx"><button id="smartBtn" type="button">Create materials</button><p id="smartStatus" class="hidden" style="font-size:14px"></p><div id="smartOutput"></div></div>
+<div class="card"><h2>AI Video Generator</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Free plan: 6 videos per month. Premium: unlimited.</p><label>Video prompt</label><textarea id="videoPrompt" rows="4" placeholder="Create a 30-second educational video about the water cycle."></textarea><button id="videoBtn" type="button">Generate Video</button><div id="videoStatus" class="hidden" style="margin-top:15px"></div><div id="videoResult" class="hidden" style="margin-top:15px"><a id="videoLink" href="#" target="_blank" rel="noopener">Open or download generated video</a></div></div>
 </main><footer>Richard AI Studio</footer>
 <script>
-let userEmail='',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
+let userEmail=localStorage.getItem('userEmail')||'',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
 const $=id=>document.getElementById(id);
-alert('JavaScript reached escapeHtml');function escapeHtml(value) {
+function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -79,7 +82,7 @@ alert('JavaScript reached escapeHtml');function escapeHtml(value) {
     "'": '&#39;'
   })[char]);
 }
-alert('JavaScript reached renderMarkdown');
+
 
 function renderMarkdown(md){
   const escapeHTML = s => s
@@ -166,37 +169,47 @@ const lines = String(md || "")
   closeList();
     return html;
 }
-alert('JavaScript reached the Sign In section');;$('signInBtn').addEventListener('click', async () => {alert('Sign In button clicked');
-  alert('Sign in button is working');
-
-  const email = $('email').value.trim();
-
-  if (!email) {
-    alert('Enter your email.');
-    return;
+function setAuthStatus(text, isError){
+  const el=$('authStatus');
+  if(!el) return;
+  el.textContent=text;
+  el.style.color=isError?'#b91c1c':'#166534';
+}
+function showSignedIn(email){
+  userEmail=email;
+  localStorage.setItem('userEmail',email);
+  setAuthStatus('Signed in as '+email+'. Your sign-in is remembered on this device.', false);
+  $('signInBtn').textContent='Sign out';
+  $('email').value=email;
+}
+function signOut(){
+  userEmail='';
+  localStorage.removeItem('userEmail');
+  setAuthStatus('You are signed out.', false);
+  $('signInBtn').textContent='Sign in / Continue';
+}
+async function signIn(){
+  if(userEmail){ signOut(); return; }
+  const email=$('email').value.trim().toLowerCase();
+  if(!email||!email.includes('@')){ setAuthStatus('Enter a valid email address.', true); return; }
+  const btn=$('signInBtn');
+  btn.disabled=true;
+  setAuthStatus('Signing in…', false);
+  try{
+    const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+    let j={};
+    try{ j=await r.json(); }catch(_){}
+    if(!r.ok){ setAuthStatus(j.error||'Sign in failed. Please try again.', true); return; }
+    showSignedIn(j.user.email);
+  }catch(err){
+    setAuthStatus('Could not reach the server. Check your internet connection and try again.', true);
+  }finally{
+    btn.disabled=false;
   }
-
-  try {
-    const r = await fetch('/api/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-
-    const j = await r.json();
-
-    if (!r.ok) {
-      alert(j.error || 'Sign in failed.');
-      return;
-    }
-
-    userEmail = email;
-    alert('Signed in as ' + j.user.email);
-  } catch (err) {
-    alert('Connection error: ' + err.message);
-  }
-});$('generateBtn').addEventListener('click',async()=>{
-$('generateBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');currentType=document.querySelector('input[name=generator]:checked').value;$('generateBtn').disabled=true;$('status').classList.remove('hidden');$('output').classList.add('hidden');$('flashcards').innerHTML='';$('status').textContent='Generating…';try{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,type:currentType,subject:$('subject').value,topic:$('topic').value,grade:$('grade').value,duration:$('duration').value,language:$('language').value,classSize:$('classSize').value,needs:$('needs').value,count:$('activityCount').value,task:$('extra').value,title:$('topic').value,audience:$('grade').value,level:$('language').value,chapters:5,purpose:$('extra').value||'Teach the topic clearly'})});const j=await r.json();if(!r.ok)throw new Error(j.error);currentTitle=$('topic').value;currentText=j.result;if(currentType==='flashcards'){currentFlashcards=(j.result.match(/CARD\s+\d+[\s\S]*?(?=CARD\s+\d+|$)/gi)||[]).map(b=>({front:(b.match(/Front:\s*(.+)/i)||[])[1]||'',back:(b.match(/Back:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''})).filter(c=>c.front)}$('output').innerHTML=renderMarkdown(j.result);
+}
+$('signInBtn').addEventListener('click', signIn);
+$('email').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
+if(userEmail){ showSignedIn(userEmail); }$('generateBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');currentType=document.querySelector('input[name=generator]:checked').value;$('generateBtn').disabled=true;$('status').classList.remove('hidden');$('output').classList.add('hidden');$('flashcards').innerHTML='';$('status').textContent='Generating…';try{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...curriculumFields(),email:userEmail,type:currentType,subject:$('subject').value,topic:$('topic').value,grade:$('grade').value,duration:$('duration').value,language:$('language').value,classSize:$('classSize').value,needs:$('needs').value,count:$('activityCount').value,task:$('extra').value,title:$('topic').value,audience:$('grade').value,level:$('language').value,chapters:5,purpose:$('extra').value||'Teach the topic clearly'})});const j=await r.json();if(!r.ok)throw new Error(j.error);currentTitle=$('topic').value;currentText=j.result;if(currentType==='flashcards'){currentFlashcards=(j.result.match(/CARD\s+\d+[\s\S]*?(?=CARD\s+\d+|$)/gi)||[]).map(b=>({front:(b.match(/Front:\s*(.+)/i)||[])[1]||'',back:(b.match(/Back:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''})).filter(c=>c.front)}$('output').innerHTML=renderMarkdown(j.result);
 
 const visualPrompts = [...j.result.matchAll(/(?:VISUAL PROMPT|Image prompt):\s*(.+)/gi)]
   .map(m => m[1].trim())
@@ -220,5 +233,56 @@ $('status').textContent='Generation complete.';
 $('xlsxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('xlsxBtn').disabled=true;try{const r=await fetch('/api/generate-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('xlsxBtn').disabled=false}});
 $('pptBtn').addEventListener('click',async()=>{if(currentType!=='slides')return alert('Choose Slides / PPT generator first.');const slides=(currentText.match(/SLIDE\s+\d+[\s\S]*?(?=SLIDE\s+\d+|$)/gi)||[]).map(b=>({title:(b.match(/Title:\s*(.+)/i)||[])[1]||'Slide',bullets:(b.match(/Bullets:\s*([\s\S]*?)(Speaker notes:|Image prompt:|$)/i)||[])[1]||'',notes:(b.match(/Speaker notes:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''}));if(!slides.length)return alert('No slides found.');$('pptBtn').disabled=true;try{const r=await fetch('/api/generate-ppt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,slides})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('pptBtn').disabled=false}});
 $('imagesBtn').addEventListener('click',async()=>{if(currentType!=='flashcards')return alert('Choose Flash Cards generator first.');if(!currentFlashcards.length)return alert('No flash cards found.');$('imagesBtn').disabled=true;$('flashcards').innerHTML='<p>Generating images…</p>';try{const r=await fetch('/api/generate-flashcard-images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,flashcards:currentFlashcards})});const j=await r.json();if(!r.ok)throw new Error(j.error);$('flashcards').innerHTML=(j.images||[]).map(c=>`<div class="flashcard"><strong>${c.front}</strong>${c.imageUrl?`<img src="${c.imageUrl}">`:'<p>Image unavailable</p>'}</div>`).join('')}catch(err){$('flashcards').innerHTML=`<p>${err.message}</p>`}finally{$('imagesBtn').disabled=false}});
+
+
+// Curriculum and country: remembered on this device, sent with every generation.
+function currentCurriculum(){
+  const sel=$('curriculum').value;
+  if(sel==='__custom') return $('customCurriculum').value.trim();
+  return sel;
+}
+function curriculumFields(){
+  return { country: $('country').value.trim(), curriculum: currentCurriculum() };
+}
+$('curriculum').addEventListener('change', ()=>{
+  const custom=$('curriculum').value==='__custom';
+  $('customCurriculum').classList.toggle('hidden', !custom);
+  localStorage.setItem('curriculum', $('curriculum').value);
+});
+$('customCurriculum').addEventListener('input', ()=>localStorage.setItem('customCurriculum', $('customCurriculum').value));
+$('country').addEventListener('input', ()=>localStorage.setItem('country', $('country').value));
+(function restoreCurriculum(){
+  const c=localStorage.getItem('curriculum'); if(c!==null) $('curriculum').value=c;
+  $('customCurriculum').value=localStorage.getItem('customCurriculum')||'';
+  $('country').value=localStorage.getItem('country')||'';
+  $('customCurriculum').classList.toggle('hidden', $('curriculum').value!=='__custom');
+})();
+$('smartBtn').addEventListener('click', async () => {
+  if (!userEmail) return setAuthStatus('Sign in first, then create your materials.', true);
+  const prompt = $('smartPrompt').value.trim();
+  const files = Array.from($('smartFiles').files || []);
+  if (!files.length && prompt.length < 5) return alert('Describe what you need, or attach a file.');
+  const btn = $('smartBtn'), st = $('smartStatus'), out = $('smartOutput');
+  btn.disabled = true; st.classList.remove('hidden'); st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML = '';
+  try {
+    const fd = new FormData();
+    fd.append('email', userEmail);
+    fd.append('prompt', prompt);
+    const cf = curriculumFields(); fd.append('country', cf.country); fd.append('curriculum', cf.curriculum);
+    files.forEach(f => fd.append('files', f));
+    const r = await fetch('/api/smart-generate', { method: 'POST', body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const notes = [];
+    if (j.rejected && j.rejected.length) notes.push('Could not read: ' + j.rejected.join(', ') + ' (Word and PowerPoint files are not supported yet; save them as PDF).');
+    if (j.skipped && j.skipped.length) notes.push('Not made (free limit): ' + j.skipped.join(', ') + '.');
+    st.textContent = 'Made ' + j.results.length + ' item(s)' + (j.attached.length ? ' from ' + j.attached.join(', ') : '') + '. ' + notes.join(' ');
+    out.innerHTML = j.results.map(x => '<div class="card"><h3>' + escapeHtml(x.label) + '</h3>' + renderMarkdown(x.result) + '</div>').join('');
+  } catch (err) {
+    st.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 $('videoBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');const prompt=$('videoPrompt').value.trim();if(!prompt)return alert('Enter a video prompt.');$('videoBtn').disabled=true;$('videoStatus').classList.remove('hidden');$('videoResult').classList.add('hidden');$('videoStatus').textContent='Generating video…';try{const r=await fetch('/api/generate-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,prompt})});const j=await r.json();if(!r.ok)throw new Error(j.error);$('videoStatus').textContent=j.message;$('videoLink').href=j.videoUrl;$('videoResult').classList.remove('hidden')}catch(err){$('videoStatus').textContent=err.message}finally{$('videoBtn').disabled=false}});
 </script></body></html>
