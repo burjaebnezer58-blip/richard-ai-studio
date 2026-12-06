@@ -408,6 +408,39 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
   }
 });
 
+// ---------- AI topic suggestions for the class-card flow ----------
+app.post("/api/suggest-topics", async (req, res) => {
+  try {
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const grade = String(req.body.grade || "").slice(0, 60);
+    const subject = String(req.body.subject || "").slice(0, 80);
+    if (!grade || !subject) return fail(res, 400, "Choose a class and subject first.");
+    const provider = AI.resolveProvider(req.body.provider);
+    if (!provider) return fail(res, 503, "No AI provider is configured. Add GEMINI_API_KEY or ANTHROPIC_API_KEY.");
+    const country = String(req.body.country || "").slice(0, 100);
+    const curriculum = String(req.body.curriculum || "").slice(0, 200);
+    const raw = await AI.generateText({
+      provider,
+      system: "You are a curriculum planner. Reply with a JSON array of short topic names only. No preamble, no Markdown.",
+      messages: [{ role: "user", text: `List 12 topics a teacher would teach in ${subject} for ${grade}` +
+        (curriculum ? `, following the ${curriculum} curriculum` : "") + (country ? ` in ${country}` : "") +
+        `. Each topic must be 2 to 6 words. Return only the JSON array of strings.` }],
+      maxTokens: 512
+    });
+    const text = String(raw || "").replace(/```json|```/gi, "");
+    const start = text.indexOf("["), end = text.lastIndexOf("]");
+    let topics = [];
+    try { topics = JSON.parse(text.slice(start, end + 1)); } catch { topics = []; }
+    topics = (Array.isArray(topics) ? topics : []).filter(t => typeof t === "string" && t.trim()).map(t => t.trim().slice(0, 80)).slice(0, 12);
+    if (!topics.length) return fail(res, 502, "Could not suggest topics. Please type your own.");
+    res.json({ topics });
+  } catch (e) {
+    console.error(e);
+    fail(res, 500, "Could not suggest topics. Please type your own.");
+  }
+});
+
 // ---------- chat and voice ----------
 function buildMessages(history, message, files) {
   const past = (Array.isArray(history) ? history : []).slice(-12).map(h => ({

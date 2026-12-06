@@ -39,3 +39,49 @@
 - The choice is remembered on the device and sent with every generation, so all plans, slides and worksheets follow it.
 - If the one-prompt request names a curriculum or country and the picker is empty, the app uses that.
 - The AI aligns to the curriculum by name. It does not check exact standard codes; teachers should confirm codes against the official syllabus.
+
+## Make materials: class cards (replaces Start here)
+- The home page now has a "Make materials" panel with tap-to-select steps:
+  1. Class (Nursery to Grade 12)
+  2. Subject
+  3. Topic from a short list, or typed in
+  4. Output (DLP, lesson plan, worksheet, quiz, slides, flash cards, notes, test paper)
+- Then press **Create**. The syllabus and country are set in the same panel.
+- The full generator form below still works for every other material type.
+
+## Class-card flow: advanced options
+- **AI topic suggestions:** after choosing a class and subject, press "Suggest topics with AI" to get 12 topics that follow the chosen syllabus. You can still type your own topic.
+- **Recent setups:** the last 5 setups appear at the top of the panel. Tap one to refill class, subject, topic and outputs.
+- **Several outputs at once:** tap more than one output (for example DLP and worksheet), then Create. Each output is made in turn and appears below, and each one counts toward the monthly limit.
+- Not included yet: saving materials to an account (needs accounts and a database) and illustrations inside the lesson plan.
+
+## New home page layout
+- Navy header with navigation, Sign in and Create account buttons.
+- Hero section with the headline, a checklist, and a sign-in card on the right.
+- Strip of eight feature shortcuts.
+- Three sections: Powerful AI Tools, Flexible Plans (Free, Pro, Premium) and Global Learning.
+- Trust bar at the bottom.
+- Upgrade buttons open the Stripe checkout page (needs Stripe keys set on Render).
+- The teaching tools are below the new sections, unchanged.
+
+## Simplified home page
+- The old manual form (subject, topic, grade, Generate, downloads, flash-card pictures), the one-prompt box and the video section are now inside a collapsed "Advanced" section. Tap it to open them.
+- The main page now shows the selection flow: class, subject, topic, output, then Create.
+
+## Lesson details by selection
+- New "Lesson details" step after the topic: tap lesson length (30, 45 or 60 minutes), language level (Beginner to Advanced), class size (Small, Medium or Large), and student needs (None, ESL, Visual learners, Learning difficulties, Gifted, Mixed ability).
+- These choices are used when you press Create, and they're remembered with recent setups.
+
+## Everything by choice
+- Country is now a dropdown of common countries. Choose "Other" to type one.
+- Number of activities is a choice (3, 5, 10, 15 or 20).
+- Activity types are tap-to-select (Games, Songs and rhymes, Reading, Writing, Speaking, Group work, Pair work, Hands-on activity, Project, Role play, Quiz, Story).
+- Free text remains only for: an own topic not in the list, optional extra notes, the AI video description, and the one-prompt request box.
+
+## Advanced form uses dropdowns
+- Subject, topic, grade, lesson length, language level, class size, student needs and number of activities are all dropdowns in the Advanced section.
+- Topic options follow the chosen subject, with "Other" to type a topic.
+
+## Fewer buttons
+- Removed the duplicate **Generate** button from the Advanced section. The **Create** button in the selection flow does the same job.
+- Create now saves its results, so the Download PDF, Word, Excel and PPT buttons work on what was just made.
