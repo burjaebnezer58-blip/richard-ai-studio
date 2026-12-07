@@ -37,3 +37,4 @@ CREATE INDEX IF NOT EXISTS generations_user_day ON generations (user_id, created
 ALTER TABLE generations ADD COLUMN IF NOT EXISTS provider text;
 
 
+
