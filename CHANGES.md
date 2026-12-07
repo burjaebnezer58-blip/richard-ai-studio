@@ -1,3 +1,42 @@
+# Changes in this version (13.0.0)
+
+## Five times the allowance; pictures and video in every create
+- Free limits: 15 generations a month (pictures and illustrations count), 10 AI videos a month, 150 chat messages a month and 20 voice messages a day.
+- Create flow: "Add pictures and illustrations to each item" is on by default, so each lesson, worksheet and slide set gets its own pictures. "Also make a short AI video on this topic" adds a video to the same run.
+- Pro includes pictures and illustrations on every output. Premium keeps unlimited video and voice.
+
+## Studio home page redesigned
+- Professional layout: navigation bar, hero with account card and usage meters, feature strip, six-step workspace with a live selection summary, one-prompt section, AI video, plans and curriculum sections.
+- The old design is removed. Old root-level pages and hashed stylesheets are in `archive/`.
+- Shared stylesheet at `public/shared/studio.css`, used by the studio and voice pages.
+
+## Every national and international curriculum
+- `public/shared/catalog.js`: 197 countries, named national systems and boards for 60+ countries, and 20 international programmes (IB, Cambridge, Edexcel, AQA, OCR, IPC, Montessori, Reggio Emilia, Waldorf, High/Scope, Forest School and more).
+- The syllabus list changes with the chosen country.
+
+## Fixes
+- **AI video:** the page starts the job and checks its status until the MP4 is ready, then plays it. The file is downloaded with the API key.
+- **Pictures:** the picture option works in the class-card flow and in the one-prompt box. Pictures use the picture ideas the AI writes into the material. If none are created, the page says why (GEMINI_API_KEY missing, or image generation not enabled).
+- **Voice tutor:** `/voice.html` now exists. Browser voice (speech in and out) is free. Live voice is for Premium.
+- **Report, Remarks and Display design outputs:** these were missing on the server and failed with "Unknown generator". Added.
+- **Download PDF:** the button had no handler. It works now.
+- **Script stopped early:** a missing element no longer stops the page.
+
+## Plans and subscriptions
+- Plans: Free ($0, starts automatically), Pro ($199 a year), Premium ($499 a year).
+- Checkout records the chosen plan, so Premium is no longer granted as Pro.
+- Subscription changes and cancellations update the plan through the Stripe webhook.
+- "Manage subscription" opens the Stripe customer portal for paying users.
+
+## PowerPoint designs and pictures
+- Seven font and colour designs: Modern sans, Classic serif, Bold impact, Friendly rounded, Elegant, Minimal and Playful for kids.
+- Optional pictures on slides (up to 8 per deck), made from each slide's image prompt.
+- Export PowerPoint buttons appear on every slide outline, including one-prompt results.
+
+## Other
+- Stray files and the unused billing module are in `archive/`.
+- `npm test` runs syntax checks.
+
 # Changes in this version
 
 ## Sign-in fixed

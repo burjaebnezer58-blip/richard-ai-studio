@@ -1,26 +1,35 @@
 # Richard AI Studio
 
-Teacher toolkit with 18 generators (lesson plans, DLPs, slides, worksheets, quizzes, rubrics, flash cards, ESL activities and games, ebooks, Excel plans, parent letters, and more), an AI chat with file upload, a voice tutor, and a Premium AI video generator.
+AI studio for teachers worldwide. Generators for lesson plans, DLPs, slides, worksheets, quizzes, flash cards, reports, ESL activities, games, ebooks, Excel plans and parent letters. Pictures, AI video and a voice tutor. Every national and international curriculum is selectable.
 
-## Choose your AI model
-Every text generator, the chat and the voice tutor work with either **Gemini** or **Claude**. The model switch sits above the resource picker. Options that are not configured are greyed out. Pictures, AI video and live voice use Gemini.
+## Plans
+- **Free:** 15 generations, 10 AI videos and 150 chat messages a month, and 20 voice messages a day. A Free account starts automatically the first time an email signs in.
+- **Pro:** $199 a year. Unlimited generations and pictures.
+- **Premium:** $499 a year. Everything in Pro, unlimited video and voice, and the live voice tutor.
 
 ## Run locally
     npm install
-    cp .env.example .env   # add at least one API key
+    cp .env.example .env   # add GEMINI_API_KEY and/or ANTHROPIC_API_KEY
     npm start              # http://localhost:10000
-    npm test               # parser tests (no API keys needed)
+    npm test               # syntax checks (no API keys needed)
 
-## Deploy (Render)
-Build command: `npm install`. Start command: `npm start`. Health check: `/health`. Set `GEMINI_API_KEY` and/or `ANTHROPIC_API_KEY` in the environment.
+## Keys that switch features on
+- **Text generators and chat:** GEMINI_API_KEY or ANTHROPIC_API_KEY.
+- **Pictures, slide pictures, AI video and live voice:** GEMINI_API_KEY (the Gemini image and Veo models must be enabled for the key).
+- **Upgrades:** STRIPE_SECRET_KEY, STRIPE_PRICE_PRO, STRIPE_PRICE_PREMIUM, STRIPE_WEBHOOK_SECRET and APP_URL. The Stripe webhook must point at /api/stripe-webhook.
+
+## Pages
+- `/` studio: class-card flow, one-prompt box with file upload, AI video, plans and the curriculum catalogue.
+- `/voice.html` voice tutor: browser speech (free) and live voice (Premium).
+- `/chat.html` AI chat with file upload.
 
 ## Exports
-- **Word (.docx):** headings, bullets, numbered items and tables are kept as real Word structures.
-- **PDF:** headings, lists and tables laid out on A4 with page numbers. Lesson pictures are appended as pages.
-- **Excel (.xlsx):** each `SHEET n:` in the output becomes a worksheet with a styled, frozen header row. Other output becomes one "Content" sheet.
-- **PowerPoint (.pptx):** the slide outline becomes a designed deck with speaker notes, a "Try it" activity bar, and up to four Gemini pictures.
+- **PDF:** headings, lists, tables and lesson pictures on A4.
+- **Word (.docx) and Excel (.xlsx):** structured content.
+- **PowerPoint (.pptx):** seven font and colour designs (Modern sans, Classic serif, Bold impact, Friendly rounded, Elegant, Minimal, Playful for kids) and a picture on each slide that has an image prompt.
 
-## Limits to know about
-- PDF uses a built-in Latin font. To show Arabic or other scripts, set `PDF_FONT_PATH` to a TTF file.
-- Accounts and monthly usage counts are kept in memory and reset when the server restarts. A database is needed for permanent accounts.
+## Limits
+- Accounts, usage and plans are held in memory and reset when the server restarts. Permanent accounts need a database.
 - Generated files are deleted from the server after about two hours.
+- Word and PowerPoint uploads are not read yet; save them as PDF.
+- Curriculum names are for orientation. Confirm standard codes against the official syllabus.

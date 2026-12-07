@@ -25,18 +25,42 @@ const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SEC
 const upload = multer({ dest: UPLOADS, limits: { fileSize: 20 * 1024 * 1024, files: 5 } });
 
 // Stripe needs the raw body, so this route is registered before express.json().
+// Stripe customer id -> email, filled at checkout so later subscription events can find the user.
+const stripeCustomers = new Map();
+const planForPrice = priceId => (priceId && priceId === process.env.STRIPE_PRICE_PREMIUM ? "premium" : "pro");
 app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req, res) => {
+  if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(503).json({ error: "Billing is not configured." });
+  let event;
   try {
-    const event = stripe.webhooks.constructEvent(req.body, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
+    event = stripe.webhooks.constructEvent(req.body, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (e) {
+    console.error(e);
+    return res.status(400).json({ error: "Invalid Stripe webhook signature." });
+  }
+  try {
     if (event.type === "checkout.session.completed") {
       const s = event.data.object;
-      const email = (s.customer_details?.email || s.customer_email || "").toLowerCase();
-      if (email) { const u = getUser(email); u.plan = "pro"; u.usage = 0; }
+      const email = String(s.customer_details?.email || s.customer_email || s.metadata?.email || "").toLowerCase();
+      if (email) {
+        if (s.customer) stripeCustomers.set(s.customer, email);
+        const u = getUser(email);
+        u.plan = s.metadata?.plan === "premium" ? "premium" : "pro";
+        u.usage = 0;
+        u.stripeCustomer = s.customer || null;
+      }
+    } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+      const sub = event.data.object;
+      const email = stripeCustomers.get(sub.customer);
+      if (email) {
+        const u = getUser(email);
+        const active = event.type !== "customer.subscription.deleted" && ["active", "trialing"].includes(sub.status);
+        u.plan = active ? planForPrice(sub.items?.data?.[0]?.price?.id) : "free";
+      }
     }
     res.json({ received: true });
   } catch (e) {
     console.error(e);
-    res.status(400).json({ error: "Invalid Stripe webhook signature." });
+    res.status(500).end();
   }
 });
 
@@ -50,7 +74,7 @@ app.use(express.static(PUBLIC, {
 
 // ---------- users, plans and usage (in memory; resets on restart) ----------
 const plans = {
-  free: { monthlyLimit: 6, chatLimit: 30, videoLimit: 6 },
+  free: { monthlyLimit: 15, chatLimit: 150, videoLimit: 10 },
   pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity },
   premium: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity }
 };
@@ -117,41 +141,39 @@ app.post("/api/auth", (req, res) => {
 app.get("/api/plans", (req, res) => res.json({
   plans: [
     {
-      id: "free",
-      name: "Free",
-      price: 0,
+      id: "free", name: "Free", price: 0, period: "forever", highlight: false,
+      tagline: "Try the studio",
       features: [
-        "6 generations per month",
-        "6 AI videos per month",
-        "30 AI chat messages per month",
-        "5 basic voice messages per day",
-        "AI chat",
-        "Upload text, PDF, and image files",
-        "Lesson and flashcard illustrations (counted in your 6 monthly generations)"
+        "15 generations per month, including pictures and illustrations",
+        "10 AI videos per month",
+        "150 AI chat messages per month",
+        "20 voice messages per day",
+        "All 22 outputs with the class-card flow",
+        "Pictures and illustrations added to lessons, slides and worksheets",
+        "Download as PDF, Word, Excel and PowerPoint"
       ]
     },
     {
-      id: "pro",
-      name: "Pro",
-      price: 199,
+      id: "pro", name: "Pro", price: 199, period: "per year", highlight: true,
+      tagline: "For teachers who create every week",
       features: [
-        "Unlimited generators",
+        "Unlimited generations",
+        "Unlimited pictures and flashcard illustrations",
+        "AI chat with file uploads",
         "100 voice messages per day",
-        "AI chat with files",
-        "PDF, Word, Excel, PPT downloads",
-        "Flash-card images",
-        "Ebooks"
+        "PDF, Word, Excel and PowerPoint downloads",
+        "Full curriculum catalogue (national and international)",
+        "Ebooks and printable packs"
       ]
     },
     {
-      id: "premium",
-      name: "Premium",
-      price: 499,
+      id: "premium", name: "Premium", price: 499, period: "per year", highlight: false,
+      tagline: "For schools and power users",
       features: [
         "Everything in Pro",
-        "Unlimited basic voice chat",
-        "Premium Live Voice Tutor",
         "Unlimited AI video generation",
+        "Unlimited voice chat",
+        "Live voice tutor (real-time speech)",
         "Priority support"
       ]
     }
@@ -170,6 +192,8 @@ app.post("/api/create-checkout", async (req, res) => {
       mode: "subscription",
       customer_email: email,
       line_items: [{ price: priceId, quantity: 1 }],
+      metadata: { plan: req.body?.plan === "premium" ? "premium" : "pro", email },
+      subscription_data: { metadata: { plan: req.body?.plan === "premium" ? "premium" : "pro", email } },
       success_url: `${origin}/?upgrade=success&email=${encodeURIComponent(email)}`,
       cancel_url: `${origin}/?upgrade=cancelled`
     });
@@ -177,6 +201,22 @@ app.post("/api/create-checkout", async (req, res) => {
   } catch (e) {
     console.error(e);
     fail(res, 500, "Could not start Stripe checkout.");
+  }
+});
+
+app.post("/api/billing-portal", async (req, res) => {
+  try {
+    if (!stripe) return fail(res, 503, "Billing is not configured yet.");
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const customer = getUser(email).stripeCustomer;
+    if (!customer) return fail(res, 400, "No subscription found for this email yet.");
+    const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
+    const session = await stripe.billingPortal.sessions.create({ customer, return_url: `${origin}/#plans` });
+    res.json({ url: session.url });
+  } catch (e) {
+    console.error(e);
+    fail(res, 500, "Could not open subscription management.");
   }
 });
 
@@ -200,7 +240,10 @@ const generators={
 "story":d=>`Create an original, age-appropriate educational story for Topic: ${d.topic}; Grade: ${d.grade}. Include title, beginning, middle, end, moral, vocabulary, and 5 comprehension questions.`,
 "game":d=>`Create a classroom game for Topic: ${d.topic}; Grade: ${d.grade}. Include objective, materials, rules, teacher instructions, student instructions, examples, and assessment ideas.`,
 "project":d=>`Create a classroom project for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include objective, materials, steps, timeline, presentation ideas, rubric, and extension activity.`,
-"parent-letter":d=>`Create a professional parent letter about Topic: ${d.topic} for Grade: ${d.grade}.`
+"parent-letter":d=>`Create a professional parent letter about Topic: ${d.topic} for Grade: ${d.grade}.`,
+"report":d=>`Create a professional end-of-term progress report template for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include learner detail fields, the key learning outcomes for this topic, a four-level performance scale with clear descriptors (Excellent, Good, Developing, Needs support), a subject comment bank of 10 comments, a targets section and a short parent summary. Keep the language professional and neutral.`,
+"remarks":d=>`Create 12 teacher report-card remarks for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Write one set of remarks for each of four levels: Excellent, Good, Developing and Needs improvement. Each remark is 1 to 2 sentences, specific to the topic, positive in tone, and ends with one next step for the learner. Use [Name] and [He/She] placeholders where needed.`,
+"design":d=>`Create a classroom display or poster design brief for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include the learning goal, a layout described section by section, a colour palette with hex codes suited to the age group, the exact short text to print, 2 to 3 picture ideas as VISUAL PROMPT: lines, and tips for making it interactive.`
 };
 
 
@@ -224,6 +267,17 @@ const VOICE_SYSTEM = "You are Richard AI Studio's friendly voice tutor for teach
 function curriculumContext(d) {
   return `\n\nGLOBAL CURRICULUM CONTEXT\nCountry/Region: ${d.country || "Not specified"}\nCurriculum/Board: ${d.curriculum || "Not specified"}\nGrade/Level: ${d.grade || "Not specified"}\nSubject: ${d.subject || "Not specified"}\nAcademic year: ${d.academicYear || "Not specified"}\nUse only learning outcomes and syllabus details that can be supported. Do not invent official standards, codes, page numbers or curriculum requirements. If exact syllabus alignment cannot be verified from the supplied details, label it as a suggested alignment and ask the teacher to confirm against the official syllabus.\n\nOUTPUT QUALITY RULES\nWrite polished, complete, teacher-ready content. Use meaningful headings and readable numbered sections. Do not output raw Markdown heading markers (#, ##, ###), bold markers (**), code fences, HTML tags, or decorative symbols. Use plain-text headings on their own lines. Avoid repeating headings or adding irrelevant dates/timestamps. Keep content practical, specific and age-appropriate.`;
 }
+
+// Picture ideas written by the AI in the generated text (VISUAL PROMPT: or Image prompt: lines).
+function visualPrompts(text) {
+  const out = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:VISUAL PROMPT|Image prompt)\s*:\s*(.+)$/i);
+    if (m && m[1].trim().length > 12) out.push(m[1].trim().slice(0, 900));
+  }
+  return out;
+}
+const pictureRequest = p => `Create a high-quality, age-appropriate classroom teaching visual. ${p}. Clean composition, accurate educational depiction, attractive colors, landscape 4:3 framing. Do not include words, labels, watermark, logos or borders.`;
 
 // Runs a promise-returning function over items with a fixed concurrency so image batches finish quickly.
 async function mapLimit(items, limit, fn) {
@@ -282,7 +336,10 @@ const ROUTE_TYPES = {
   "esl-games": "ESL games",
   "ebook": "an ebook",
   "excel-sheet": "an Excel plan",
-  "parent-letter": "a parent letter"
+  "parent-letter": "a parent letter",
+  "report": "a progress report template",
+  "remarks": "report-card remarks",
+  "design": "a classroom display or poster design"
 };
 const ROUTER_SYSTEM = `You read a teacher's request and decide which teaching materials they are asking for.
 Reply with JSON only, no preamble, no Markdown. Use this shape:
@@ -392,7 +449,30 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       return { type, label: ROUTE_TYPES[type], result: cleanGeneratedText(raw) };
     });
 
+    // Pictures: up to 3 classroom visuals taken from the picture ideas in the results.
+    let images = [];
+    let imageError = "";
+    if (String(req.body.illustrations || "") === "1") {
+      if (user.plan === "free" && user.usage >= plans.free.monthlyLimit) {
+        imageError = "Pictures were not made because the free monthly limit is reached.";
+      } else if (!AI.gemini) {
+        imageError = "Pictures need GEMINI_API_KEY to be set on the server.";
+      } else {
+        const prompts = results.flatMap(r => (r.result ? visualPrompts(r.result) : [])).slice(0, 3);
+        if (!prompts.length) {
+          imageError = "No picture ideas were found in the results.";
+        } else {
+          const made = await mapLimit(prompts, 3, p => AI.generateImage(pictureRequest(p)));
+          images = prompts.map((prompt, i) => ({ prompt, imageUrl: made[i] || null })).filter(x => x.imageUrl);
+          if (!images.length) imageError = "Pictures could not be created. Check that GEMINI_API_KEY has image generation enabled.";
+          else if (user.plan === "free") user.usage++;
+        }
+      }
+    }
+
     res.json({
+      images,
+      imageError,
       understood: { subject: d.subject, topic: d.topic, grade: d.grade, country: d.country, curriculum: d.curriculum },
       attached: attachments.map(a => a.name),
       rejected,
@@ -536,7 +616,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
 
    
 
-const voiceLimits = { free: 5, pro: 100, premium: Infinity };
+const voiceLimits = { free: 20, pro: 100, premium: Infinity };
 const voiceUsage = new Map();
 function voiceAllowed(user) {
   const key = `${user.email}:${new Date().toISOString().slice(0, 10)}`;
@@ -674,11 +754,37 @@ app.post("/api/generate-xlsx", async (req, res) => {
 });
 
 // ----- PowerPoint -----
+// Font pairings and colour palettes. Heading and body fonts are common Office fonts.
+const PPT_THEMES = {
+  modern:   { name: "Modern sans",      headFont: "Segoe UI Semibold", bodyFont: "Segoe UI",      cover: "12306B", accent: "2563EB", title: "173B78", text: "243247", bg: "F7F9FC", tint: "EAF2FF" },
+  classic:  { name: "Classic serif",    headFont: "Georgia",           bodyFont: "Calibri",       cover: "3B2A1E", accent: "9A6B2F", title: "3B2A1E", text: "2E2A24", bg: "FBF8F2", tint: "F5EBDD" },
+  bold:     { name: "Bold impact",      headFont: "Arial Black",       bodyFont: "Arial",         cover: "111827", accent: "F59E0B", title: "111827", text: "1F2937", bg: "FFFFFF", tint: "FEF3C7" },
+  friendly: { name: "Friendly rounded", headFont: "Trebuchet MS",      bodyFont: "Verdana",       cover: "0F766E", accent: "F97316", title: "134E4A", text: "1F2937", bg: "F0FDFA", tint: "CCFBF1" },
+  elegant:  { name: "Elegant",          headFont: "Garamond",          bodyFont: "Gill Sans MT",  cover: "1F2937", accent: "B45309", title: "1F2937", text: "374151", bg: "FFFFFF", tint: "F3F4F6" },
+  minimal:  { name: "Minimal",          headFont: "Century Gothic",    bodyFont: "Calibri Light", cover: "18181B", accent: "18181B", title: "18181B", text: "3F3F46", bg: "FFFFFF", tint: "F4F4F5" },
+  playful:  { name: "Playful for kids", headFont: "Tahoma",            bodyFont: "Calibri",       cover: "7C3AED", accent: "EC4899", title: "5B21B6", text: "312E81", bg: "FAF5FF", tint: "EDE9FE" }
+};
+app.get("/api/ppt-themes", (req, res) => res.json({
+  themes: Object.entries(PPT_THEMES).map(([id, t]) => ({ id, name: t.name, headFont: t.headFont, bodyFont: t.bodyFont }))
+}));
+
 app.post("/api/generate-ppt", async (req, res) => {
   try {
     const { title } = req.body;
-    const slides = (Array.isArray(req.body.slides) ? req.body.slides : []).slice(0, 25);
+    const theme = PPT_THEMES[req.body.theme] ? req.body.theme : "modern";
+    const T = PPT_THEMES[theme];
+    const withImages = req.body.withImages === true || String(req.body.withImages || "") === "1";
+    const slides = (Array.isArray(req.body.slides) ? req.body.slides : []).slice(0, 25).map(s => ({ ...s }));
     if (!slides.length) return fail(res, 400, "No slides provided.");
+
+    // Pictures for up to 8 slides that have an Image prompt (Gemini only).
+    let pictures = 0;
+    if (withImages && AI.gemini) {
+      const targets = slides.map((s, i) => ({ i, p: String(s.imagePrompt || "").trim() })).filter(x => x.p.length > 12).slice(0, 8);
+      const made = await mapLimit(targets, 3, x => AI.generateImage(pictureRequest(x.p)));
+      targets.forEach((x, k) => { if (made[k]) { slides[x.i].imageData = made[k]; pictures++; } });
+    }
+
     const pptx = new PptxGenJS();
     pptx.layout = "LAYOUT_WIDE";
     pptx.author = "Richard AI Studio";
@@ -686,47 +792,48 @@ app.post("/api/generate-ppt", async (req, res) => {
     pptx.title = title || "Classroom Presentation";
     pptx.company = "Richard AI Studio";
     pptx.lang = "en-US";
-    pptx.theme = { headFontFace: "Aptos Display", bodyFontFace: "Aptos", lang: "en-US" };
+    pptx.theme = { headFontFace: T.headFont, bodyFontFace: T.bodyFont, lang: "en-US" };
     pptx.defineSlideMaster({
       title: "RICHARD",
-      background: { color: "F7F9FC" },
+      background: { color: T.bg },
       objects: [
-        { rect: { x: 0, y: 0, w: 13.333, h: 0.16, line: { color: "2563EB", transparency: 100 }, fill: { color: "2563EB" } } },
-        { text: { text: "RICHARD AI STUDIO", options: { x: 0.45, y: 7.18, w: 3, h: 0.18, fontFace: "Aptos", fontSize: 8, color: "64748B", charSpacing: 1 } } }
+        { rect: { x: 0, y: 0, w: 13.333, h: 0.16, line: { color: T.accent, transparency: 100 }, fill: { color: T.accent } } },
+        { text: { text: "RICHARD AI STUDIO", options: { x: 0.45, y: 7.18, w: 3, h: 0.18, fontFace: T.bodyFont, fontSize: 8, color: "64748B", charSpacing: 1 } } }
       ]
     });
 
     const cover = pptx.addSlide();
-    cover.background = { color: "12306B" };
-    cover.addText(title || "Classroom Presentation", { x: 0.85, y: 1.65, w: 11.6, h: 1.2, fontFace: "Aptos Display", fontSize: 34, bold: true, color: "FFFFFF", fit: "shrink" });
-    cover.addText("Learn • Explore • Practise • Reflect", { x: 0.9, y: 3.05, w: 10.8, h: 0.5, fontSize: 20, color: "DCEAFE", fontFace: "Aptos" });
-    cover.addText("Prepared with Richard AI Studio", { x: 0.9, y: 6.55, w: 8, h: 0.3, fontSize: 11, color: "BFDBFE" });
+    cover.background = { color: T.cover };
+    cover.addText(title || "Classroom Presentation", { x: 0.85, y: 1.65, w: 11.6, h: 1.2, fontFace: T.headFont, fontSize: 36, bold: true, color: "FFFFFF", fit: "shrink" });
+    cover.addText("Learn • Explore • Practise • Reflect", { x: 0.9, y: 3.05, w: 10.8, h: 0.5, fontSize: 20, color: "FFFFFF", fontFace: T.bodyFont, transparency: 15 });
+    cover.addShape(pptx.ShapeType.rect, { x: 0.9, y: 3.7, w: 1.6, h: 0.07, line: { color: T.accent, transparency: 100 }, fill: { color: T.accent } });
+    cover.addText("Prepared with Richard AI Studio", { x: 0.9, y: 6.55, w: 8, h: 0.3, fontSize: 11, color: "FFFFFF", fontFace: T.bodyFont, transparency: 25 });
 
     slides.forEach((s, i) => {
       const slide = pptx.addSlide("RICHARD");
-      slide.addText(s.title || `Slide ${i + 1}`, { x: 0.55, y: 0.42, w: 12.15, h: 0.65, fontFace: "Aptos Display", fontSize: 25, bold: true, color: "173B78", margin: 0, fit: "shrink" });
-      slide.addShape(pptx.ShapeType.line, { x: 0.58, y: 1.18, w: 12.0, h: 0, line: { color: "CBD5E1", width: 1.1 } });
+      slide.addText(s.title || `Slide ${i + 1}`, { x: 0.55, y: 0.42, w: 12.15, h: 0.65, fontFace: T.headFont, fontSize: 26, bold: true, color: T.title, margin: 0, fit: "shrink" });
+      slide.addShape(pptx.ShapeType.line, { x: 0.58, y: 1.18, w: 12.0, h: 0, line: { color: T.accent, width: 1.4 } });
       const bullets = String(s.bullets || "").split("\n").map(x => x.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean).slice(0, 5);
       const hasImage = typeof s.imageData === "string" && s.imageData.startsWith("data:image/");
       const textW = hasImage ? 6.25 : 11.9;
       const runs = bullets.length
         ? bullets.map(t => ({ text: t, options: { bullet: { indent: 17 }, breakLine: true, paraSpaceAfter: 13 } }))
         : [{ text: "Add key teaching points", options: { bullet: { indent: 17 } } }];
-      slide.addText(runs, { x: 0.72, y: 1.52, w: textW, h: 4.85, fontFace: "Aptos", fontSize: 20, color: "243247", margin: 0.08, fit: "shrink", valign: "middle" });
+      slide.addText(runs, { x: 0.72, y: 1.52, w: textW, h: 4.85, fontFace: T.bodyFont, fontSize: 20, color: T.text, margin: 0.08, fit: "shrink", valign: "middle" });
       if (hasImage) {
-        try { slide.addImage({ data: s.imageData, x: 7.35, y: 1.55, w: 5.25, h: 4.35 }); }
+        try { slide.addImage({ data: s.imageData, x: 7.35, y: 1.55, w: 5.25, h: 4.35, sizing: { type: "contain", w: 5.25, h: 4.35 } }); }
         catch (e) { console.warn("PPT image placement skipped", e.message); }
       }
       if (s.activity && String(s.activity).toLowerCase() !== "none") {
-        slide.addShape(pptx.ShapeType.roundRect, { x: 0.72, y: 6.25, w: 11.85, h: 0.58, rectRadius: 0.08, line: { color: "BFDBFE", transparency: 100 }, fill: { color: "EAF2FF" } });
-        slide.addText(`TRY IT: ${s.activity}`, { x: 0.92, y: 6.37, w: 11.4, h: 0.3, fontSize: 12, bold: true, color: "1D4ED8", margin: 0, fit: "shrink" });
+        slide.addShape(pptx.ShapeType.roundRect, { x: 0.72, y: 6.25, w: 11.85, h: 0.58, rectRadius: 0.08, line: { color: T.tint, transparency: 100 }, fill: { color: T.tint } });
+        slide.addText(`TRY IT: ${s.activity}`, { x: 0.92, y: 6.37, w: 11.4, h: 0.3, fontFace: T.bodyFont, fontSize: 12, bold: true, color: T.accent, margin: 0, fit: "shrink" });
       }
       if (s.notes) slide.addNotes(String(s.notes));
     });
 
     const name = `${sanitizeName(title)}-${stamp()}.pptx`;
     await pptx.writeFile({ fileName: path.join(DOWNLOADS, name) });
-    res.json({ downloadUrl: downloadUrl(name) });
+    res.json({ downloadUrl: downloadUrl(name), theme: T.name, pictures });
   } catch (e) {
     console.error(e);
     fail(res, 500, "Could not create PowerPoint file.");
@@ -863,12 +970,13 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
     if (!prompts.length) return fail(res, 400, "No visual prompts found in this lesson plan.");
-    const urls = await mapLimit(prompts, 4, p => AI.generateImage(
-      `Create a high-quality, age-appropriate classroom teaching visual. ${p}. Clean composition, accurate educational depiction, attractive colors, landscape 4:3 framing. Do not include words, labels, watermark, logos or borders.`
-    ));
+    const urls = await mapLimit(prompts, 4, p => AI.generateImage(pictureRequest(p)));
     // Keep one entry per prompt, in order, so the client can match each picture to its slide.
     const images = prompts.map((prompt, i) => ({ prompt, imageUrl: urls[i] || null }));
-    if (images.some(i => i.imageUrl) && user.plan === "free") user.usage++;
+    if (!images.some(i => i.imageUrl)) {
+      return fail(res, 502, "Pictures could not be created. Check that GEMINI_API_KEY is set on the server and that image generation is enabled for it.");
+    }
+    if (user.plan === "free") user.usage++;
     res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -913,7 +1021,11 @@ app.get("/api/video-status/:id", async (req, res) => {
     const video = job.op.response?.generatedVideos?.[0];
     if (!video?.video) { job.error = "Video generation did not return a video."; return fail(res, 500, job.error); }
     const name = `video-${stamp()}.mp4`;
-    await AI.gemini.files.download({ file: video.video, downloadPath: path.join(DOWNLOADS, name) });
+    const uri = video.video?.uri;
+    if (!uri) { job.error = "The video file link is missing."; return fail(res, 500, job.error); }
+    const file = await fetch(uri, { headers: { "x-goog-api-key": process.env.GEMINI_API_KEY || "" } });
+    if (!file.ok) throw new Error(`Video download failed with status ${file.status}`);
+    fs.writeFileSync(path.join(DOWNLOADS, name), Buffer.from(await file.arrayBuffer()));
     job.videoUrl = downloadUrl(name);
     res.json({ done: true, videoUrl: job.videoUrl });
   } catch (e) {
