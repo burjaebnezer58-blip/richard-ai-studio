@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Tutor · Richard AI Studio</title>
+<style>
+/* Richard AI Studio: shared design system for the studio, voice tutor and chat pages. */
+:root{
+  --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --line:#e2e8f0; --line-2:#cbd5e1;
+  --bg:#f5f7fb; --card:#ffffff; --tint:#f8fafc;
+  --brand:#4338ca; --brand-2:#6d28d9; --brand-soft:#eef2ff; --brand-ink:#312e81;
+  --accent:#f59e0b; --ok:#15803d; --ok-soft:#dcfce7; --warn:#b45309; --warn-soft:#fef3c7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --radius:16px; --radius-sm:10px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 10px 30px rgba(15,23,42,.06);
+  --shadow-lg:0 20px 50px rgba(30,27,75,.18);
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{line-height:1.25;margin:0;color:var(--ink)}
+p{margin:0}
+.hidden{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+/* ---------- top navigation ---------- */
+.topnav{position:sticky;top:0;z-index:50;background:rgba(15,23,42,.94);backdrop-filter:saturate(180%) blur(10px);-webkit-backdrop-filter:saturate(180%) blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.06)}
+.topnav .wrap{display:flex;align-items:center;gap:18px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.brand:hover{text-decoration:none}
+.brand small{display:block;font-weight:500;font-size:11px;color:#94a3b8;letter-spacing:.4px;margin-top:-2px}
+.brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#a855f7);display:grid;place-items:center;box-shadow:0 6px 16px rgba(99,102,241,.45)}
+.navlinks{display:flex;gap:4px;margin-left:12px;flex-wrap:wrap}
+.navlinks a{color:#cbd5e1;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:500}
+.navlinks a:hover,.navlinks a.active{color:#fff;background:rgba(255,255,255,.08);text-decoration:none}
+.navright{margin-left:auto;display:flex;align-items:center;gap:10px}
+.planpill{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);color:#e2e8f0;letter-spacing:.3px;text-transform:uppercase}
+.planpill.pro{background:#fde68a;color:#78350f}
+.planpill.premium{background:linear-gradient(135deg,#f0abfc,#c084fc);color:#3b0764}
+
+/* ---------- buttons ---------- */
+button,.btn{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;background:var(--brand);color:#fff;transition:transform .08s ease,box-shadow .2s ease,background .2s ease,opacity .2s;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;line-height:1.2}
+button:hover,.btn:hover{text-decoration:none;box-shadow:0 6px 18px rgba(67,56,202,.25)}
+button:active,.btn:active{transform:translateY(1px)}
+button:disabled,.btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(99,102,241,.45);outline-offset:2px}
+.btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff}
+.btn-light{background:#fff;color:var(--brand-ink);border:1px solid var(--line-2)}
+.btn-light:hover{box-shadow:0 4px 12px rgba(15,23,42,.08)}
+.btn-ghost{background:transparent;color:#e2e8f0;border:1px solid rgba(255,255,255,.25)}
+.btn-ghost:hover{background:rgba(255,255,255,.08);box-shadow:none}
+.btn-amber{background:#fbbf24;color:#451a03}
+.btn-danger{background:var(--bad);color:#fff}
+.btn-small{padding:7px 12px;font-size:13px;border-radius:9px}
+.btn-block{width:100%}
+
+/* ---------- cards and layout ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+.card+.card{margin-top:0}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--brand)}
+.section{padding:48px 0}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.section-head h2{font-size:26px;letter-spacing:-.3px}
+.section-head p{color:var(--muted);margin-top:4px;max-width:640px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);letter-spacing:.3px;text-transform:uppercase}
+.badge.green{background:var(--ok-soft);color:var(--ok)}
+.badge.amber{background:var(--warn-soft);color:var(--warn)}
+.divider{height:1px;background:var(--line);margin:18px 0}
+
+/* ---------- forms ---------- */
+label{display:block;font-weight:600;font-size:13px;color:var(--ink-2);margin:14px 0 6px}
+input[type=text],input[type=email],input:not([type]),select,textarea{width:100%;font:inherit;font-size:15px;padding:11px 13px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:#fff;color:var(--ink);transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#818cf8;box-shadow:0 0 0 4px rgba(129,140,248,.2)}
+textarea{resize:vertical;min-height:90px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
+.field-inline{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:500;color:var(--ink-2)}
+
+/* ---------- chips (tap-to-select) ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:14px;font-weight:600;padding:9px 14px;border-radius:999px;background:#fff;color:var(--ink-2);border:1px solid var(--line-2);box-shadow:none}
+.chip:hover{border-color:#818cf8;color:var(--brand-ink);box-shadow:none}
+.chip.picked{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip.picked:hover{color:#fff}
+.chip.ghost{background:var(--tint)}
+
+/* ---------- status and notices ---------- */
+.notice{font-size:14px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--brand-soft);color:var(--brand-ink)}
+.notice.ok{background:var(--ok-soft);color:#14532d}
+.notice.warn{background:var(--warn-soft);color:#78350f}
+.notice.bad{background:var(--bad-soft);color:#7f1d1d}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+.spinner.dark{border-color:rgba(67,56,202,.2);border-top-color:var(--brand)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- result output ---------- */
+.output-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin-top:16px;box-shadow:var(--shadow)}
+.output-card h3{font-size:18px;margin-bottom:6px}
+.output-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.output-body{color:#1e293b;line-height:1.75;font-size:15px}
+.output-body h1,.output-body h2,.output-body h3{color:var(--brand-ink);margin:22px 0 10px;font-size:18px}
+.output-body h1{font-size:20px}
+.output-body p{margin:10px 0}
+.output-body ul,.output-body ol{padding-left:24px}
+.output-body li{margin:5px 0}
+.output-body table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+.output-body th,.output-body td{border:1px solid var(--line-2);padding:9px 10px;text-align:left;vertical-align:top}
+.output-body th{background:var(--brand-soft)}
+.output-body hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.output-body img{max-width:100%;border-radius:12px;margin:8px 0}
+.picture-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:10px}
+.picture-grid figure{margin:0;background:var(--tint);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.picture-grid img{display:block;width:100%;height:auto;margin:0}
+.picture-grid figcaption{font-size:12px;color:var(--muted);padding:8px 10px}
+.export-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn-export{background:#fff;color:var(--ink-2);border:1px solid var(--line-2);font-weight:600}
+.btn-export:hover{background:var(--tint);box-shadow:none;color:var(--ink)}
+
+/* ---------- footer ---------- */
+.footer{background:#0f172a;color:#94a3b8;padding:34px 0;font-size:14px;margin-top:48px}
+.footer a{color:#cbd5e1}
+.footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+
+@media (max-width:860px){
+  .navlinks{display:none}
+  .navright .btn-ghost{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+</style>
+<style>
+  .voice-wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px;align-items:start;padding:36px 0 56px}
+  .mic-card{text-align:center;position:sticky;top:84px}
+  .mic{width:132px;height:132px;border-radius:50%;margin:10px auto 18px;background:linear-gradient(135deg,#4f46e5,#a855f7);box-shadow:0 18px 40px rgba(99,102,241,.35);display:grid;place-items:center;transition:transform .2s}
+  .mic:hover{box-shadow:0 22px 46px rgba(99,102,241,.45)}
+  .mic.listening{animation:pulse 1.2s ease-in-out infinite;background:linear-gradient(135deg,#ef4444,#f97316)}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .mic svg{width:50px;height:50px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .thread{min-height:380px;max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 12px}
+  .bubble{max-width:82%;padding:12px 15px;border-radius:16px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
+  .bubble.you{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+  .bubble.tutor{align-self:flex-start;background:var(--tint);border:1px solid var(--line);color:var(--ink);border-bottom-left-radius:4px}
+  .composer{display:flex;gap:8px;margin-top:12px}
+  .composer input{flex:1}
+  .toggles{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:16px;font-size:14px;color:var(--ink-2)}
+  .toggles label{margin:0;font-weight:600;display:flex;gap:6px;align-items:center}
+  .mode{display:flex;gap:6px;background:var(--tint);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
+  .mode button{flex:1;background:transparent;color:var(--ink-2);box-shadow:none;padding:9px 10px}
+  .mode button.on{background:#fff;color:var(--brand-ink);box-shadow:0 1px 4px rgba(15,23,42,.1)}
+  .empty{color:var(--muted);text-align:center;margin:auto;max-width:420px}
+  @media (max-width:900px){.voice-wrap{grid-template-columns:1fr}.mic-card{position:static}.thread{min-height:240px}}
+</style>
+</head>
+<body>
+<header class="topnav">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg></span><span>Richard AI <small>STUDIO</small></span></a>
+    <nav class="navlinks" aria-label="Main">
+      <a href="/#studio">Create</a><a href="/#prompt">One prompt</a><a href="/#video">Video</a><a href="/#plans">Plans</a><a href="/chat.html">AI Chat</a><a href="/voice.html" class="active">Voice Tutor</a>
+    </nav>
+    <div class="navright"><span id="planPill" class="planpill">Guest</span></div>
+  </div>
+</header>
+
+<main class="wrap voice-wrap">
+  <aside class="card mic-card">
+    <span class="eyebrow">Voice tutor</span>
+    <h2 style="margin-top:6px;font-size:20px">Talk through your lesson</h2>
+    <p class="muted small" style="margin-top:6px">Ask for lesson ideas, ESL activities, games or quick checks. Then ask the tutor to generate the full material on the studio page.</p>
+
+    <div class="mode" role="tablist" style="margin-top:18px">
+      <button type="button" id="modeBrowser" class="on" role="tab">Browser voice</button>
+      <button type="button" id="modeLive" role="tab" title="Premium">Live voice (Premium)</button>
+    </div>
+
+    <div id="browserPanel">
+      <button type="button" class="mic" id="micBtn" aria-label="Start talking">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <p class="small muted" id="micHint">Tap the microphone and speak. Chrome, Edge and Safari support speech input.</p>
+    </div>
+
+    <div id="livePanel" class="hidden">
+      <button type="button" class="btn-amber btn-block" id="liveBtn" style="margin-top:12px">Start live session</button>
+      <p class="small muted" style="margin-top:10px">Real-time spoken conversation. Requires a Premium plan and a Gemini key on the server.</p>
+    </div>
+
+    <div class="toggles" id="toggles">
+      <label><input type="checkbox" id="speakReplies" checked> Speak replies</label>
+    </div>
+    <p id="voiceStatus" class="notice hidden" style="margin-top:14px"></p>
+  </aside>
+
+  <section class="card" style="display:flex;flex-direction:column">
+    <div class="thread" id="thread" aria-live="polite">
+      <div class="empty" id="emptyNote">
+        <h3 style="margin-bottom:6px">Hello, I am your voice tutor.</h3>
+        <p>Try: “Give me three warm-up games for Grade 3 English about animals.”</p>
+      </div>
+    </div>
+    <form class="composer" id="composer">
+      <label class="sr-only" for="typed">Type a message</label>
+      <input id="typed" placeholder="Or type your question here" autocomplete="off">
+      <button type="submit" id="sendBtn">Send</button>
+    </form>
+  </section>
+</main>
+
+<footer class="footer"><div class="wrap"><div>© Richard AI Studio</div><div><a href="/">Studio</a> · <a href="/chat.html">AI Chat</a></div></div></footer>
+
+<script>
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+let email = localStorage.getItem('userEmail') || '';
+let plan = 'free';
+const history = [];
+
+function status(text, kind){ const el=$('voiceStatus'); el.textContent=text; el.className='notice '+(kind||''); el.classList.toggle('hidden', !text); }
+function addBubble(role, text){
+  $('emptyNote') && $('emptyNote').remove();
+  const div=document.createElement('div');
+  div.className='bubble '+(role==='you'?'you':'tutor');
+  div.textContent=text;
+  $('thread').appendChild(div);
+  $('thread').scrollTop=$('thread').scrollHeight;
+}
+function speak(text){
+  if(!$('speakReplies').checked || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text); u.lang='en-US'; u.rate=1; speechSynthesis.speak(u);
+}
+
+async function ask(message){
+  if(!email){ status('Sign in on the studio page first, then come back here.', 'warn'); return; }
+  addBubble('you', message);
+  history.push({role:'user', text:message});
+  $('sendBtn').disabled=true;
+  try{
+    const r=await fetch('/api/voice-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, message, history:history.slice(-10)})});
+    let j={}; try{ j=await r.json(); }catch(_){}
+    if(!r.ok){ status(j.error||'The tutor could not answer. Please try again.', j.upgrade?'warn':'bad'); if(j.upgrade) status(j.error+' See Plans on the studio page.', 'warn'); return; }
+    status('');
+    addBubble('tutor', j.reply);
+    history.push({role:'assistant', text:j.reply});
+    speak(j.reply);
+  }catch(_){ status('Could not reach the server. Check your connection.', 'bad'); }
+  finally{ $('sendBtn').disabled=false; }
+}
+
+$('composer').addEventListener('submit', e=>{
+  e.preventDefault();
+  const t=$('typed').value.trim(); if(!t) return;
+  $('typed').value='';
+  ask(t);
+});
+
+/* ----- browser speech input (free) ----- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec=null, listening=false;
+function startListening(){
+  if(!SR){ status('Speech input is not supported in this browser. Type your question instead.', 'warn'); return; }
+  rec = new SR(); rec.lang='en-US'; rec.interimResults=false; rec.maxAlternatives=1;
+  rec.onresult = e => { const t=e.results[0][0].transcript.trim(); if(t) ask(t); };
+  rec.onerror = e => status(e.error==='not-allowed' ? 'Microphone permission was blocked. Allow it in your browser settings.' : 'Could not hear you. Try again.', 'bad');
+  rec.onend = ()=>{ listening=false; $('micBtn').classList.remove('listening'); };
+  rec.start(); listening=true; $('micBtn').classList.add('listening'); status('Listening…');
+}
+$('micBtn').addEventListener('click', ()=>{
+  if(listening){ rec && rec.stop(); return; }
+  startListening();
+});
+
+/* ----- live voice (Premium): WebSocket to /live, 16 kHz in, 24 kHz out ----- */
+let ws=null, micCtx=null, micStream=null, procNode=null, outCtx=null, nextTime=0, playing=[];
+function b64FromBytes(bytes){ let s=''; for(let i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s); }
+function bytesFromB64(b64){ const bin=atob(b64); const out=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
+function playPcm(b64){
+  if(!outCtx) outCtx = new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
+  const bytes=bytesFromB64(b64);
+  const view=new DataView(bytes.buffer);
+  const n=bytes.length>>1, f=new Float32Array(n);
+  for(let i=0;i<n;i++) f[i]=view.getInt16(i*2,true)/32768;
+  const buf=outCtx.createBuffer(1,n,24000); buf.copyToChannel(f,0);
+  const src=outCtx.createBufferSource(); src.buffer=buf; src.connect(outCtx.destination);
+  nextTime=Math.max(nextTime, outCtx.currentTime+0.02);
+  src.start(nextTime); nextTime+=buf.duration; playing.push(src);
+  src.onended=()=>{ playing=playing.filter(x=>x!==src); };
+}
+function stopPlayback(){ playing.forEach(s=>{ try{ s.stop(); }catch(_){} }); playing=[]; nextTime=0; }
+async function startLive(){
+  if(!email){ status('Sign in on the studio page first.', 'warn'); return; }
+  if(!navigator.mediaDevices){ status('Microphone access needs a secure page (https).', 'bad'); return; }
+  const proto = location.protocol==='https:'?'wss':'ws';
+  ws = new WebSocket(proto+'://'+location.host+'/live');
+  $('liveBtn').textContent='Connecting…';
+  ws.onopen = ()=> ws.send(JSON.stringify({type:'start', email}));
+  ws.onmessage = async ev => {
+    const m=JSON.parse(ev.data);
+    if(m.type==='ready'){ await startMic(); $('liveBtn').textContent='End live session'; status('Live session started. Speak naturally.', 'ok'); }
+    else if(m.type==='audio') playPcm(m.data);
+    else if(m.type==='interrupted') stopPlayback();
+    else if(m.type==='error'){ status(m.error, m.upgrade?'warn':'bad'); stopLive(); }
+    else if(m.type==='closed'){ stopLive(); }
+  };
+  ws.onclose = ()=> stopLive(true);
+}
+async function startMic(){
+  micStream = await navigator.mediaDevices.getUserMedia({audio:true});
+  micCtx = new (window.AudioContext||window.webkitAudioContext)();
+  const src = micCtx.createMediaStreamSource(micStream);
+  procNode = micCtx.createScriptProcessor(4096,1,1);
+  const ratio = micCtx.sampleRate/16000;
+  procNode.onaudioprocess = e=>{
+    if(!ws || ws.readyState!==1) return;
+    const input=e.inputBuffer.getChannelData(0);
+    const outLen=Math.floor(input.length/ratio);
+    const pcm=new Int16Array(outLen);
+    for(let i=0;i<outLen;i++){ const s=Math.max(-1,Math.min(1,input[Math.floor(i*ratio)])); pcm[i]=s<0?s*0x8000:s*0x7FFF; }
+    ws.send(JSON.stringify({type:'audio', data:b64FromBytes(new Uint8Array(pcm.buffer))}));
+  };
+  src.connect(procNode); procNode.connect(micCtx.destination);
+}
+function stopLive(silent){
+  try{ ws && ws.close(); }catch(_){}
+  ws=null;
+  if(procNode){ procNode.disconnect(); procNode=null; }
+  if(micCtx){ micCtx.close(); micCtx=null; }
+  if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+  stopPlayback();
+  $('liveBtn').textContent='Start live session';
+  if(!silent) status('Live session ended.', '');
+}
+$('liveBtn').addEventListener('click', ()=>{ if(ws) stopLive(); else startLive(); });
+
+/* ----- mode switch and plan ----- */
+function setMode(live){
+  $('modeBrowser').classList.toggle('on', !live); $('modeLive').classList.toggle('on', live);
+  $('browserPanel').classList.toggle('hidden', live); $('livePanel').classList.toggle('hidden', !live);
+  if(!live) stopLive(true);
+}
+$('modeBrowser').addEventListener('click', ()=>setMode(false));
+$('modeLive').addEventListener('click', ()=>{
+  if(plan!=='premium'){ status('Live voice is part of the Premium plan. Browser voice is available on your plan.', 'warn'); }
+  setMode(true);
+});
+
+async function loadPlan(){
+  if(!email) return;
+  try{
+    const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+    const j=await r.json(); if(r.ok){ plan=j.user.plan; const p=$('planPill'); p.textContent=plan.charAt(0).toUpperCase()+plan.slice(1)+' plan'; p.className='planpill '+plan; }
+  }catch(_){}
+}
+loadPlan();
+if(!email){ status('Sign in on the studio page to use the tutor.', 'warn'); }
+})();
+</script>
+</body>
+</html>
