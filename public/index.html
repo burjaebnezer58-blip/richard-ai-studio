@@ -1,242 +1,754 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Richard AI Studio</title>
-<style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f7fb;color:#172033}header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:22px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}header h1{margin:0;font-size:24px}header a{color:#fff;font-weight:bold;text-decoration:none;margin-left:12px}main{max-width:1000px;margin:25px auto;padding:0 20px}.card{background:#fff;padding:25px;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:25px}label{display:block;font-weight:bold;margin:14px 0 6px}input,textarea,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}button{background:#2563eb;color:#fff;border:0;padding:12px 16px;border-radius:10px;cursor:pointer;font-size:16px;margin-top:10px;width:100%}button:disabled{background:#94a3b8}.secondary{background:#059669}.word{background:#7c3aed}.excel{background:#0f766e}.hidden{display:none}.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.tools label{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:10px;border-radius:10px;margin:0}#output{
-background:#fff;
-color:#1e293b;
-padding:28px;
-border-radius:12px;
-max-height:none;
-overflow:visible;
-line-height:1.75;
-font-size:16px;
-white-space:normal;
-}
-#output h1,#output h2,#output h3{
-color:#1e3a8a;
-margin:24px 0 12px;
-}
-#output p{margin:10px 0}
-#output ul,#output ol{padding-left:28px}
-#output li{margin:6px 0}
-#output strong{color:#172554}
-#output table{border-collapse:collapse;width:100%;margin:15px 0}
-#output th,#output td{border:1px solid #cbd5e1;padding:10px;text-align:left}
-#output th{background:#eff6ff}
-#output hr{border:0;border-top:1px solid #cbd5e1;margin:20px 0}
-.flashcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin-top:15px}.flashcard{border:1px solid #cbd5e1;border-radius:12px;padding:12px;text-align:center;background:#f8fafc}.flashcard img{width:100%;border-radius:8px;margin-top:8px}footer{text-align:center;padding:25px;color:#64748b}.classGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}#outputGrid{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:700px){#outputGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}.classGrid button{margin:0;background:#eff6ff;color:#1e3a8a;border:2px solid #bfdbfe}.classGrid button.picked{background:#2563eb;color:#fff;border-color:#1e3a8a}.hidden{display:none}body{background:#f1f5f9}.topbar{background:linear-gradient(90deg,#0b2a6f,#1e40af);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}.brand .logo{font-size:34px}.brand b{font-size:22px}.brand em{font-style:normal;color:#fde047;font-size:22px;font-weight:700}.brand small{display:block;font-size:12px;opacity:.85}.nav{display:flex;gap:16px;flex-wrap:wrap}.nav a{color:#e0e7ff;text-decoration:none;font-size:15px}.nav a:hover{color:#fde047}.navbtns{display:flex;gap:10px}.btn-outline{border:2px solid #60a5fa;color:#fff;border-radius:10px;padding:9px 16px;text-decoration:none;font-weight:600}.btn-yellow{background:#facc15;color:#1e293b;border-radius:10px;padding:10px 16px;text-decoration:none;font-weight:700;border:0;margin:0;width:auto;display:inline-block;cursor:pointer}.btn-yellow.wide{width:100%}.hero{background:linear-gradient(120deg,#0b3a8f 0%,#1d4ed8 60%,#3b82f6 100%);color:#fff;display:grid;grid-template-columns:1.25fr 1fr;gap:24px;padding:36px 28px;align-items:center}.hero h1{font-size:44px;line-height:1.1;margin:0 0 12px}.hero .yellow{color:#fde047}.lead{font-size:20px;opacity:.95}.ticks{list-style:none;padding:0;margin:14px 0}.ticks li{padding:4px 0 4px 30px;position:relative}.ticks li:before{content:"✓";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:#22c55e;color:#fff;text-align:center;font-size:13px;line-height:20px}.ticks.small li{font-size:14px}.btn-start{display:inline-block;background:#facc15;color:#1e293b;font-weight:800;padding:14px 26px;border-radius:12px;text-decoration:none;font-size:18px;margin-top:8px}.hero-signin{background:#fff;color:#172033;margin:0;box-shadow:0 14px 40px rgba(0,0,0,.25)}.hero-signin h2{margin:0}.muted{color:#64748b;font-size:14px;margin:4px 0 8px}.features{display:grid;grid-template-columns:repeat(8,1fr);background:#fff;margin:-18px 22px 0;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.08);position:relative;padding:18px 8px;text-align:center}.features a{color:#172033;text-decoration:none;font-weight:600;font-size:14px;padding:4px}.fi{display:flex;width:52px;height:52px;border-radius:14px;margin:0 auto 8px;align-items:center;justify-content:center;font-size:26px}.three{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:18px;padding:22px}.panel{background:#fff;border-radius:16px;padding:18px;box-shadow:0 6px 18px rgba(15,23,42,.08)}.panel h3{margin:0 0 10px;font-size:20px}.panel-green h3{color:#166534}.panel-global h3{color:#166534}.panel-plans h3{color:#4c1d95}.plan-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.plan{border:1px solid #e2e8f0;border-radius:14px;padding:12px;position:relative;text-align:center}.plan h4{margin:6px 0 4px}.plan .price{font-weight:700;color:#1e3a8a;margin:0}.plan.pop{background:#fefce8;border-color:#facc15}.badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#facc15;font-size:12px;font-weight:700;padding:2px 10px;border-radius:10px}.btn-blue{display:block;background:#2563eb;color:#fff;text-decoration:none;border-radius:10px;padding:10px;margin-top:8px}.btn-purple{background:#7c3aed;color:#fff;border-radius:10px;padding:10px;width:100%;margin:8px 0 0}.btn-green{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;border-radius:10px;padding:10px 16px;margin-top:8px}.trust{display:flex;justify-content:space-around;flex-wrap:wrap;gap:12px;background:#fff;margin:0 22px 18px;border-radius:14px;padding:16px;font-weight:600;color:#1e3a8a}.tools-title{text-align:center;color:#0b2a6f;margin:10px 0 0}@media(max-width:900px){.hero{grid-template-columns:1fr}.features{grid-template-columns:repeat(4,1fr)}.three{grid-template-columns:1fr}.plan-row{grid-template-columns:1fr}.hero h1{font-size:32px}}.advanced summary{cursor:pointer;font-size:16px;color:#1e3a8a;padding:6px 0}.advanced[open] summary{margin-bottom:10px}</style></head>
-<body><header class="topbar"><a class="brand" href="#top"><span class="logo">🎓</span><span><b>Richard AI</b> <em>Studio</em><small>Learn · Create · Teach · Excel</small></span></a><nav class="nav"><a href="#tools">🏠 Home</a><a href="#tools">🧰 AI Tools</a><a href="#plans">💳 Plans</a><a href="#global">🌍 Curriculum</a><a href="/chat.html">💬 AI Chat</a><a href="/voice.html">🎤 Voice Tutor</a></nav><div class="navbtns"><a class="btn-outline" href="#signin">Sign in</a><a class="btn-yellow" href="#signin">Create account</a></div></header><section id="top" class="hero"><div class="hero-left"><h1>One Platform.<br>Every Curriculum.<br><span class="yellow">Endless Possibilities.</span></h1><p class="lead">AI tools for teachers, schools, students and lifelong learners worldwide.</p><ul class="ticks"><li>Create lesson plans, worksheets &amp; eBooks</li><li>Generate PPTs, quizzes &amp; games</li><li>Practise speaking with the AI Voice Tutor</li><li>Explore global curriculum</li></ul><a class="btn-start" href="#tools">Start exploring →</a></div><div class="hero-right" id="signin"><div class="card hero-signin"><h2>Welcome back</h2><p class="muted">Sign in to continue to Richard AI Studio</p><label>Email</label><input id="email" placeholder="your@email.com"><button id="signInBtn" type="button">Sign in / Continue</button><p id="authStatus" style="margin:10px 0 0;font-size:14px"></p></div></div></section><section class="features"><a href="/chat.html"><span class="fi" style="background:#2563eb">📘</span>AI Teaching Assistant</a><a href="#tools"><span class="fi" style="background:#16a34a">📝</span>Lesson Plans &amp; Worksheets</a><a href="#tools"><span class="fi" style="background:#7c3aed">🖥️</span>PPT &amp; Slides</a><a href="#tools"><span class="fi" style="background:#f97316">🎮</span>Games &amp; Activities</a><a href="/voice.html"><span class="fi" style="background:#22c55e">🎙️</span>AI Voice Tutor</a><a href="#tools"><span class="fi" style="background:#ec4899">🎬</span>AI Video Generator</a><a href="#tools"><span class="fi" style="background:#0ea5e9">📚</span>Digital Library</a><a href="#global"><span class="fi" style="background:#8b5cf6">🌐</span>Global Curriculum</a></section><section class="three" id="plans"><div class="panel panel-green"><h3>⭐ Powerful AI Tools</h3><ul class="ticks"><li>Create comprehensive lesson plans</li><li>Generate worksheets &amp; question papers</li><li>Make flashcards and activities</li><li>Design engaging presentations</li><li>Get creative with stories</li></ul><a class="btn-green" href="#tools">Explore all tools →</a></div><div class="panel panel-plans"><h3>💎 Flexible plans for everyone</h3><div class="plan-row"><div class="plan"><h4>Free forever</h4><p class="price">6 generations / month</p><ul class="ticks small"><li>6 AI videos / month</li><li>Chat &amp; basic tools</li><li>Lesson &amp; flashcard pictures</li></ul><a class="btn-blue" href="#signin">Get started</a></div><div class="plan pop"><span class="badge">Most popular</span><h4>Pro</h4><p class="price">$199 / year</p><ul class="ticks small"><li>Unlimited generators</li><li>100 voice messages / day</li><li>All downloads</li></ul><button class="btn-yellow wide" data-plan="pro">Upgrade now</button></div><div class="plan"><h4>Premium</h4><p class="price">$499 / year</p><ul class="ticks small"><li>Everything in Pro</li><li>Live voice tutor</li><li>Unlimited AI video</li></ul><button class="btn-purple wide" data-plan="premium">Go Premium</button></div></div></div><div class="panel panel-global" id="global"><h3>🌍 Global learning</h3><ul class="ticks"><li>All subjects &amp; grade levels</li><li>Multiple curricula: CBSE, ICSE, IB, IGCSE, US, UK &amp; more</li><li>Support for teachers, students &amp; schools</li></ul><a class="btn-green" href="#tools">Learn more →</a></div></section><section class="trust"><span>🏆 Trusted by educators</span><span>👥 Learners worldwide</span><span>🛡️ Safe &amp; secure</span><span>❤️ Designed with love for education</span></section><h2 class="tools-title">Your AI teaching tools</h2><main id="tools">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Richard AI Studio · AI lesson plans, slides, pictures and video for teachers</title>
+<meta name="description" content="Create lesson plans, DLPs, slides, worksheets, pictures and AI video for any national or international curriculum.">
+<link rel="stylesheet" href="/shared/studio.css">
+<style>
+  /* ----- hero ----- */
+  .hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(168,85,247,.45),transparent 60%),radial-gradient(900px 400px at -10% 110%,rgba(56,189,248,.25),transparent 60%),linear-gradient(135deg,#1e1b4b 0%,#312e81 50%,#4c1d95 100%);color:#e0e7ff;padding:64px 0 88px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.25fr .95fr;gap:48px;align-items:center}
+  .hero h1{color:#fff;font-size:clamp(34px,4.6vw,54px);letter-spacing:-1px;line-height:1.08;margin:14px 0 18px}
+  .hero h1 span{background:linear-gradient(90deg,#fde68a,#f9a8d4);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p.lead{font-size:18px;color:#c7d2fe;max-width:560px}
+  .hero-ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+  .hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:40px}
+  .hero-stats div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px}
+  .hero-stats b{display:block;color:#fff;font-size:24px;letter-spacing:-.4px}
+  .hero-stats span{font-size:12px;color:#c7d2fe}
+  .account-card{background:#fff;color:var(--ink);border-radius:20px;padding:26px;box-shadow:var(--shadow-lg)}
+  .account-card h2{font-size:20px}
+  .meter{margin-top:14px}
+  .meter-top{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);font-weight:600}
+  .meter-bar{height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:6px}
+  .meter-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#6366f1,#a855f7);width:0;transition:width .4s ease}
+  .meter-bar.unlimited i{width:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
+  .signin-row{display:flex;gap:8px;margin-top:6px}
+  .signin-row input{flex:1}
+  .feature-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:-44px;position:relative;z-index:2}
+  .feature{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);color:var(--ink);text-decoration:none!important;transition:transform .15s ease,box-shadow .2s}
+  .feature:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(15,23,42,.12)}
+  .feature .ico{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;color:#fff}
+  .feature b{display:block;font-size:15px}
+  .feature span{font-size:13px;color:var(--muted)}
 
-<div class="card" id="startHere"><h2>Make materials</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Tap your class, then the subject, topic and output.</p><div id="syllabusBox"><label>Country</label><select id="country"><option value="">Choose a country</option><option value="Qatar">Qatar</option><option value="United Arab Emirates">United Arab Emirates</option><option value="Saudi Arabia">Saudi Arabia</option><option value="Kuwait">Kuwait</option><option value="Oman">Oman</option><option value="Bahrain">Bahrain</option><option value="Jordan">Jordan</option><option value="Egypt">Egypt</option><option value="India">India</option><option value="Pakistan">Pakistan</option><option value="Bangladesh">Bangladesh</option><option value="Sri Lanka">Sri Lanka</option><option value="Nepal">Nepal</option><option value="Singapore">Singapore</option><option value="Malaysia">Malaysia</option><option value="Indonesia">Indonesia</option><option value="Philippines">Philippines</option><option value="Vietnam">Vietnam</option><option value="Thailand">Thailand</option><option value="China">China</option><option value="Japan">Japan</option><option value="South Korea">South Korea</option><option value="Hong Kong">Hong Kong</option><option value="Australia">Australia</option><option value="New Zealand">New Zealand</option><option value="United Kingdom">United Kingdom</option><option value="Ireland">Ireland</option><option value="France">France</option><option value="Germany">Germany</option><option value="Spain">Spain</option><option value="Italy">Italy</option><option value="Netherlands">Netherlands</option><option value="Finland">Finland</option><option value="Poland">Poland</option><option value="United States">United States</option><option value="Canada">Canada</option><option value="Mexico">Mexico</option><option value="Brazil">Brazil</option><option value="Argentina">Argentina</option><option value="Chile">Chile</option><option value="Colombia">Colombia</option><option value="Peru">Peru</option><option value="Nigeria">Nigeria</option><option value="Ghana">Ghana</option><option value="Kenya">Kenya</option><option value="South Africa">South Africa</option><option value="Uganda">Uganda</option><option value="Tanzania">Tanzania</option><option value="Ethiopia">Ethiopia</option><option value="Rwanda">Rwanda</option><option value="Zambia">Zambia</option><option value="Zimbabwe">Zimbabwe</option><option value="Turkey">Turkey</option><option value="__other">Other: type my own</option></select><input id="customCountry" class="hidden" placeholder="Type your country"><label>Syllabus</label><select id="curriculum"><option value="">Choose a curriculum (optional)</option><optgroup label="India"><option>CBSE (India)</option><option>ICSE / CISCE (India)</option><option>State Board (India)</option><option>NIOS (India)</option></optgroup><optgroup label="Gulf and Middle East"><option>Qatar MoEHE</option><option>UAE Ministry of Education</option><option>Saudi Arabia national curriculum</option><option>Kuwait national curriculum</option><option>Oman national curriculum</option><option>Bahrain national curriculum</option><option>Jordan national curriculum</option><option>Egypt national curriculum</option></optgroup><optgroup label="Africa"><option>Nigeria (NERDC)</option><option>Ghana (NaCCA)</option><option>Kenya (CBC)</option><option>South Africa (CAPS)</option><option>Uganda (NCDC)</option><option>Tanzania (NECTA)</option><option>Ethiopia national curriculum</option><option>Rwanda (CBC)</option><option>Zambia (CDC)</option><option>Zimbabwe (ZIMSEC)</option></optgroup><optgroup label="Asia and Pacific"><option>Singapore MOE</option><option>Malaysia (KSSM)</option><option>Indonesia (Kurikulum Merdeka)</option><option>Philippines (K-12)</option><option>Vietnam national curriculum</option><option>Thailand (Basic Education Core)</option><option>Hong Kong (NSS / Key Learning Area)</option><option>China national curriculum</option><option>Japan (Course of Study)</option><option>South Korea (2022 curriculum)</option><option>Pakistan national curriculum</option><option>Bangladesh (NCTB)</option><option>Sri Lanka (NEC)</option><option>Nepal (CDC)</option><option>Australian Curriculum</option><option>New Zealand Curriculum</option></optgroup><optgroup label="Europe"><option>England National Curriculum</option><option>Scotland (Curriculum for Excellence)</option><option>Wales (Curriculum for Wales)</option><option>Northern Ireland (CCEA)</option><option>Ireland (Junior / Senior Cycle)</option><option>France (programmes nationaux)</option><option>Germany (Länder curriculum)</option><option>Spain (LOMLOE)</option><option>Italy (Indicazioni nazionali)</option><option>Netherlands (kerndoelen)</option><option>Finland national core curriculum</option><option>Poland national core curriculum</option></optgroup><optgroup label="Americas"><option>US Common Core</option><option>US state standards</option><option>NGSS (US science)</option><option>Ontario (Canada)</option><option>Other Canadian provincial curriculum</option><option>Mexico (SEP)</option><option>Brazil (BNCC)</option><option>Argentina national curriculum</option><option>Chile (Bases Curriculares)</option><option>Colombia (Estándares básicos)</option><option>Peru (CNEB)</option></optgroup><optgroup label="International programmes"><option>IB Primary Years (PYP)</option><option>IB Middle Years (MYP)</option><option>IB Diploma (DP)</option><option>IB Career-related (CP)</option><option>Cambridge Primary</option><option>Cambridge Lower Secondary</option><option>Cambridge IGCSE</option><option>Cambridge A Level</option><option>Edexcel (UK)</option><option>AQA (UK)</option><option>OCR (UK)</option><option>Montessori</option><option>Reggio Emilia approach</option></optgroup><option value="__custom">Other: type my own</option></select><input id="customCurriculum" class="hidden" placeholder="Type your curriculum or syllabus name"></div><div id="recentBox" class="hidden"><h3 style="margin:14px 0 6px">Recent setups</h3><div class="classGrid" id="recentGrid"></div></div><h3 style="margin:14px 0 6px">1. Choose your class</h3><div class="classGrid"><button type="button" class="classBtn" data-class="Nursery">Nursery</button><button type="button" class="classBtn" data-class="KG">KG</button><button type="button" class="classBtn" data-class="Grade 1">Grade 1</button><button type="button" class="classBtn" data-class="Grade 2">Grade 2</button><button type="button" class="classBtn" data-class="Grade 3">Grade 3</button><button type="button" class="classBtn" data-class="Grade 4">Grade 4</button><button type="button" class="classBtn" data-class="Grade 5">Grade 5</button><button type="button" class="classBtn" data-class="Grade 6">Grade 6</button><button type="button" class="classBtn" data-class="Grade 7">Grade 7</button><button type="button" class="classBtn" data-class="Grade 8">Grade 8</button><button type="button" class="classBtn" data-class="Grade 9">Grade 9</button><button type="button" class="classBtn" data-class="Grade 10">Grade 10</button><button type="button" class="classBtn" data-class="Grade 11">Grade 11</button><button type="button" class="classBtn" data-class="Grade 12">Grade 12</button></div><div id="subjectStep" class="hidden"><h3 style="margin:14px 0 6px">2. Choose a subject</h3><div class="classGrid" id="subjectGrid"></div></div><div id="topicStep" class="hidden"><h3 style="margin:14px 0 6px">3. Choose a topic</h3><div class="classGrid" id="topicGrid"></div><button type="button" id="suggestTopics">Suggest topics with AI</button><label>Or type your own topic</label><input id="ownTopic" placeholder="Type a topic and press Use this topic"><button type="button" id="useOwnTopic">Use this topic</button></div><div id="detailsStep" class="hidden"><h3 style="margin:14px 0 6px">4. Lesson details</h3><label>Lesson length</label><div class="classGrid" data-group="duration"></div><label>Language level</label><div class="classGrid" data-group="level"></div><label>Class size</label><div class="classGrid" data-group="size"></div><label>Student needs</label><div class="classGrid" data-group="needs"></div></div><div id="extrasStep" class="hidden"><h3 style="margin:14px 0 6px">5. Activities and extras (optional)</h3><label>How many activities or games?</label><div class="classGrid" data-group="count"></div><label>Activity types (tap any)</label><div class="classGrid" id="activityGrid"><button type="button" data-activity="Games">Games</button><button type="button" data-activity="Songs and rhymes">Songs and rhymes</button><button type="button" data-activity="Reading">Reading</button><button type="button" data-activity="Writing">Writing</button><button type="button" data-activity="Speaking">Speaking</button><button type="button" data-activity="Group work">Group work</button><button type="button" data-activity="Pair work">Pair work</button><button type="button" data-activity="Hands-on activity">Hands-on activity</button><button type="button" data-activity="Project">Project</button><button type="button" data-activity="Role play">Role play</button><button type="button" data-activity="Quiz">Quiz</button><button type="button" data-activity="Story">Story</button></div><label>Other notes (optional)</label><textarea id="extra" rows="3" placeholder="Anything else the teacher wants included"></textarea></div><div id="outputStep" class="hidden"><h3 style="margin:14px 0 6px">6. What do you want to make? (tap one or more)</h3><div class="classGrid" id="outputGrid"></div><p id="pickSummary" style="font-size:14px;margin:10px 0"></p><button type="button" id="createBtn">Create</button></div><p id="startNote" style="font-size:14px;margin:10px 0 0"></p></div>
-<details id="advanced" class="card advanced"><summary><b>More: one prompt and video</b> (tap to open)</summary><div class="card"><h2>One prompt, all the materials you need</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Describe what you need. The studio makes only the materials you ask for, such as a lesson plan, slides or a worksheet.</p><textarea id="smartPrompt" rows="3" placeholder="Example: Grade 5 English lesson plan and slides on the present tense"></textarea><label style="display:block;margin-top:10px">Attach files (optional): PDF, images, text, CSV, Excel (.xlsx). Up to 5 files, 20 MB each.</label><input id="smartFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.xlsx"><label style="display:block;margin-top:8px"><input type="checkbox" id="smartIllus" style="width:auto"> Add pictures to the lesson (up to 3)</label><button id="smartBtn" type="button">Create materials</button><p id="smartStatus" class="hidden" style="font-size:14px"></p><div id="smartOutput"></div><div id="downloadRow" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button id="pdfBtn" class="secondary" type="button">Download PDF</button><button id="docxBtn" class="word" type="button">Download Word (.docx)</button><button id="xlsxBtn" class="excel" type="button">Download Excel (.xlsx)</button><button id="pptBtn" class="secondary" type="button">Download PPT</button></div></div>
-<div class="card"><h2>AI Video Generator</h2><p style="margin:0 0 10px;font-size:14px;color:#475569">Free plan: 6 videos per month. Premium: unlimited.</p><label>Video prompt</label><textarea id="videoPrompt" rows="4" placeholder="Create a 30-second educational video about the water cycle."></textarea><button id="videoBtn" type="button">Generate Video</button><div id="videoStatus" class="hidden" style="margin-top:15px"></div><div id="videoResult" class="hidden" style="margin-top:15px"><a id="videoLink" href="#" target="_blank" rel="noopener">Open or download generated video</a></div></div>
-</details>
-</main><footer>Richard AI Studio</footer>
+  /* ----- studio workspace ----- */
+  .workspace{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+  .stepper{display:flex;flex-direction:column;gap:16px}
+  .step{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:var(--shadow)}
+  .step-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .step-num{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--brand-soft);color:var(--brand-ink)}
+  .step.done .step-num{background:var(--brand);color:#fff}
+  .step-head h3{font-size:17px}
+  .step-head p{font-size:13px;color:var(--muted);margin-top:2px}
+  .step .grid-chips{margin-top:10px}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .summary{position:sticky;top:84px;background:#0f172a;color:#e2e8f0;border-radius:var(--radius);padding:22px;box-shadow:var(--shadow-lg)}
+  .summary h3{color:#fff;font-size:16px;margin-bottom:12px}
+  .summary dl{margin:0;display:grid;gap:10px}
+  .summary dt{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#94a3b8;font-weight:700}
+  .summary dd{margin:2px 0 0;font-size:15px;color:#fff;font-weight:600;word-break:break-word}
+  .summary .btn{margin-top:18px}
+  .summary .status{margin-top:14px;font-size:13px;color:#cbd5e1;min-height:20px}
+  .recent-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .tools-note{font-size:13px;color:var(--muted);margin-top:8px}
+
+  /* ----- prompt + video ----- */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  .dropzone{margin-top:6px;border:2px dashed var(--line-2);border-radius:var(--radius-sm);padding:18px;text-align:center;background:var(--tint);color:var(--muted);font-size:14px}
+  .dropzone input{margin-top:8px;width:100%}
+  .video-box{margin-top:14px;border-radius:14px;overflow:hidden;background:#000}
+  .video-box video{display:block;width:100%;max-height:520px}
+  .progress-line{height:6px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:10px}
+  .progress-line i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:999px;animation:slide 1.4s ease-in-out infinite}
+  @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+
+  /* ----- plans ----- */
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px 26px;display:flex;flex-direction:column;box-shadow:var(--shadow);position:relative}
+  .plan.featured{border:2px solid var(--brand);box-shadow:0 22px 50px rgba(67,56,202,.18)}
+  .plan .ribbon{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;white-space:nowrap}
+  .plan h3{font-size:20px}
+  .plan .tagline{font-size:14px;color:var(--muted);margin-top:4px;min-height:40px}
+  .price{margin:16px 0 4px;display:flex;align-items:baseline;gap:6px}
+  .price b{font-size:40px;letter-spacing:-1px}
+  .price span{color:var(--muted);font-size:14px}
+  .plan ul{list-style:none;padding:0;margin:18px 0 22px;display:grid;gap:10px;flex:1}
+  .plan li{display:flex;gap:10px;font-size:14px;color:var(--ink-2)}
+  .plan li::before{content:"✓";flex:0 0 18px;height:18px;border-radius:50%;background:var(--ok-soft);color:var(--ok);font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:2px}
+  .plan-foot{font-size:12px;color:var(--muted);margin-top:12px;text-align:center}
+  .manage{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+  /* ----- curriculum ----- */
+  .cur-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .cur-card h3{font-size:17px;margin-bottom:10px}
+  .cur-list{display:flex;flex-wrap:wrap;gap:8px}
+  .cur-list span{font-size:13px;background:var(--tint);border:1px solid var(--line);padding:6px 10px;border-radius:999px;color:var(--ink-2)}
+  details.country-list{margin-top:16px}
+  details.country-list summary{cursor:pointer;font-weight:700;color:var(--brand-ink);padding:8px 0}
+  details.country-list .cur-list{margin-top:10px}
+
+  @media (max-width:1040px){
+    .hero-grid,.workspace,.split,.cur-grid{grid-template-columns:1fr}
+    .summary{position:static}
+    .feature-strip{grid-template-columns:repeat(2,1fr)}
+    .plans{grid-template-columns:1fr}
+    .hero-stats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:560px){
+    .two-col{grid-template-columns:1fr}
+    .feature-strip{grid-template-columns:1fr;margin-top:-30px}
+    .hero{padding:44px 0 70px}
+    .navlinks{display:flex;overflow-x:auto;width:100%;order:3;margin:0;padding-bottom:8px}
+    .topnav .wrap{flex-wrap:wrap;padding-top:10px;padding-bottom:6px}
+    .navright{margin-left:auto}
+  }
+</style>
+</head>
+<body>
+
+<header class="topnav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Richard AI Studio home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+      </span>
+      <span>Richard AI <small>STUDIO</small></span>
+    </a>
+    <nav class="navlinks" aria-label="Main">
+      <a href="#studio" class="active">Create</a>
+      <a href="#prompt">One prompt</a>
+      <a href="#video">Video</a>
+      <a href="#plans">Plans</a>
+      <a href="#curriculum">Curriculum</a>
+      <a href="/chat.html">AI Chat</a>
+      <a href="/voice.html">Voice Tutor</a>
+    </nav>
+    <div class="navright">
+      <span id="planPill" class="planpill">Guest</span>
+      <button id="navSignBtn" type="button" class="btn btn-ghost btn-small">Sign in</button>
+    </div>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow" style="color:#c4b5fd">AI for teachers worldwide</span>
+      <h1>Plan, create and teach with <span>any curriculum</span>.</h1>
+      <p class="lead">Lesson plans, DLPs, slides, worksheets, quizzes, flash cards, pictures and AI video, matched to national and international syllabuses.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-amber" href="#studio">Start creating</a>
+        <a class="btn btn-ghost" href="#plans">View plans</a>
+      </div>
+      <div class="hero-stats">
+        <div><b data-count="countries">0</b><span>countries</span></div>
+        <div><b data-count="systems">0</b><span>curricula and programmes</span></div>
+        <div><b data-count="tools">20</b><span>generators</span></div>
+        <div><b>AI</b><span>pictures and video</span></div>
+      </div>
+    </div>
+
+    <aside class="account-card" id="accountCard" aria-live="polite">
+      <div id="signedOut">
+        <h2>Sign in to start</h2>
+        <p class="muted small" style="margin-top:6px">Enter your email. Your plan, usage and curriculum choice are saved on this device.</p>
+        <label for="email">Email address</label>
+        <div class="signin-row">
+          <input id="email" type="email" autocomplete="email" placeholder="you@school.edu">
+          <button id="signInBtn" type="button">Continue</button>
+        </div>
+        <p id="authStatus" class="small" style="margin-top:10px;min-height:18px"></p>
+      </div>
+      <div id="signedIn" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <span class="muted small">Signed in as</span>
+            <div id="whoEmail" style="font-weight:700;word-break:break-all"></div>
+          </div>
+          <span id="cardPlan" class="badge">Free</span>
+        </div>
+        <div class="meter" id="meterGen"></div>
+        <div class="meter" id="meterVideo"></div>
+        <div class="meter" id="meterChat"></div>
+        <div class="signin-row" style="margin-top:18px">
+          <a class="btn btn-light btn-block" href="#plans">Upgrade plan</a>
+          <button id="signOutBtn" type="button" class="btn-light" style="flex:0 0 auto;border:1px solid var(--line-2)">Sign out</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="feature-strip">
+    <a class="feature" href="#studio"><span class="ico" style="background:#4f46e5">📘</span><div><b>Lesson plans and DLPs</b><span>Timed procedures and objectives</span></div></a>
+    <a class="feature" href="#prompt"><span class="ico" style="background:#7c3aed">✨</span><div><b>One prompt, many outputs</b><span>Describe it, attach files, get materials</span></div></a>
+    <a class="feature" href="#video"><span class="ico" style="background:#db2777">🎬</span><div><b>AI video</b><span>Short educational videos from a prompt</span></div></a>
+    <a class="feature" href="/voice.html"><span class="ico" style="background:#059669">🎙️</span><div><b>Voice tutor</b><span>Talk through a lesson idea</span></div></a>
+  </div>
+</div>
+
+<!-- ============ STUDIO ============ -->
+<section class="section" id="studio">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Create materials</span>
+        <h2>Build a complete set in six steps</h2>
+        <p>Choose your curriculum, class, subject and topic. Then pick what you need and press Create.</p>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="stepper">
+
+        <div class="step" id="stepCurriculum">
+          <div class="step-head"><span class="step-num">1</span><div><h3>Curriculum and country</h3><p>Any country, any national or international syllabus. Saved on this device.</p></div></div>
+          <div class="two-col" id="syllabusBox">
+            <div>
+              <label for="country">Country</label>
+              <select id="country"></select>
+              <input id="customCountry" class="hidden" placeholder="Type your country" style="margin-top:8px">
+            </div>
+            <div>
+              <label for="curriculum">Syllabus or board</label>
+              <select id="curriculum"></select>
+              <input id="customCurriculum" class="hidden" placeholder="Type your curriculum or syllabus name" style="margin-top:8px">
+            </div>
+          </div>
+          <p class="tools-note">Grouped by the country's own systems, then international programmes. Confirm exact standard codes against the official syllabus.</p>
+          <div id="recentBox" class="hidden" style="margin-top:14px">
+            <span class="small muted" style="font-weight:700">Recent setups</span>
+            <div class="recent-list" id="recentGrid"></div>
+          </div>
+        </div>
+
+        <div class="step" id="stepClass">
+          <div class="step-head"><span class="step-num">2</span><div><h3>Choose the class</h3><p>Nursery to Grade 12, or type your own group below.</p></div></div>
+          <div class="chips classGrid" id="classGrid">
+            <button type="button" class="chip classBtn" data-class="Nursery">Nursery</button>
+            <button type="button" class="chip classBtn" data-class="KG">KG</button>
+            <button type="button" class="chip classBtn" data-class="Grade 1">Grade 1</button>
+            <button type="button" class="chip classBtn" data-class="Grade 2">Grade 2</button>
+            <button type="button" class="chip classBtn" data-class="Grade 3">Grade 3</button>
+            <button type="button" class="chip classBtn" data-class="Grade 4">Grade 4</button>
+            <button type="button" class="chip classBtn" data-class="Grade 5">Grade 5</button>
+            <button type="button" class="chip classBtn" data-class="Grade 6">Grade 6</button>
+            <button type="button" class="chip classBtn" data-class="Grade 7">Grade 7</button>
+            <button type="button" class="chip classBtn" data-class="Grade 8">Grade 8</button>
+            <button type="button" class="chip classBtn" data-class="Grade 9">Grade 9</button>
+            <button type="button" class="chip classBtn" data-class="Grade 10">Grade 10</button>
+            <button type="button" class="chip classBtn" data-class="Grade 11">Grade 11</button>
+            <button type="button" class="chip classBtn" data-class="Grade 12">Grade 12</button>
+          </div>
+        </div>
+
+        <div class="step hidden" id="subjectStep">
+          <div class="step-head"><span class="step-num">3</span><div><h3>Choose a subject</h3></div></div>
+          <div class="chips" id="subjectGrid"></div>
+        </div>
+
+        <div class="step hidden" id="topicStep">
+          <div class="step-head"><span class="step-num">4</span><div><h3>Choose a topic</h3><p>Pick from the list, ask the AI for topics that follow your syllabus, or type your own.</p></div></div>
+          <div class="chips" id="topicGrid" style="margin-top:10px"></div>
+          <div class="two-col" style="margin-top:14px;align-items:end">
+            <div>
+              <label for="ownTopic">Or type your own topic</label>
+              <input id="ownTopic" placeholder="For example: Present continuous tense">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="useOwnTopic" class="btn-light" style="border:1px solid var(--line-2)">Use this topic</button>
+              <button type="button" id="suggestTopics" class="btn-light" style="border:1px solid var(--line-2)">Suggest topics with AI</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="step hidden" id="detailsStep">
+          <div class="step-head"><span class="step-num">5</span><div><h3>Lesson details and activities</h3><p>Optional choices. Defaults are used if you skip them.</p></div></div>
+          <div class="two-col">
+            <div><label>Lesson length</label><div class="chips" data-group="duration"></div></div>
+            <div><label>Language level</label><div class="chips" data-group="level"></div></div>
+            <div><label>Class size</label><div class="chips" data-group="size"></div></div>
+            <div><label>Student needs</label><div class="chips" data-group="needs"></div></div>
+          </div>
+          <div id="extrasStep" style="margin-top:10px">
+            <label>How many activities or games?</label>
+            <div class="chips" data-group="count"></div>
+            <label>Activity types (tap any)</label>
+            <div class="chips" id="activityGrid">
+              <button type="button" class="chip" data-activity="Games">Games</button>
+              <button type="button" class="chip" data-activity="Songs and rhymes">Songs and rhymes</button>
+              <button type="button" class="chip" data-activity="Reading">Reading</button>
+              <button type="button" class="chip" data-activity="Writing">Writing</button>
+              <button type="button" class="chip" data-activity="Speaking">Speaking</button>
+              <button type="button" class="chip" data-activity="Group work">Group work</button>
+              <button type="button" class="chip" data-activity="Pair work">Pair work</button>
+              <button type="button" class="chip" data-activity="Hands-on activity">Hands-on activity</button>
+              <button type="button" class="chip" data-activity="Project">Project</button>
+              <button type="button" class="chip" data-activity="Role play">Role play</button>
+              <button type="button" class="chip" data-activity="Quiz">Quiz</button>
+              <button type="button" class="chip" data-activity="Story">Story</button>
+            </div>
+            <label for="extra">Other notes (optional)</label>
+            <textarea id="extra" rows="3" placeholder="Anything else you want included, such as a learning goal or a group to focus on"></textarea>
+          </div>
+        </div>
+
+        <div class="step hidden" id="outputStep">
+          <div class="step-head"><span class="step-num">6</span><div><h3>What do you want to make?</h3><p>Tap one or more. Each one is made in turn.</p></div></div>
+          <div class="chips" id="outputGrid" style="margin-top:10px"></div>
+          <div class="two-col" style="margin-top:16px">
+            <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoPictures" checked> Add pictures and illustrations to each item</label>
+            <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoVideo"> Also make a short AI video on this topic</label>
+          </div>
+          <p class="tools-note">Pictures and videos count toward your monthly allowance.</p>
+        </div>
+
+      </div>
+
+      <aside class="summary" aria-label="Your selection">
+        <h3>Your selection</h3>
+        <dl>
+          <div><dt>Curriculum</dt><dd id="sumCurriculum">Not chosen</dd></div>
+          <div><dt>Class and subject</dt><dd id="sumClass">Not chosen</dd></div>
+          <div><dt>Topic</dt><dd id="sumTopic">Not chosen</dd></div>
+          <div><dt>Outputs</dt><dd id="sumOutputs">Not chosen</dd></div>
+        </dl>
+        <p id="pickSummary" class="hidden"></p>
+        <button id="createBtn" type="button" class="btn-amber btn-block" disabled>Create materials</button>
+        <p id="startNote" class="status" role="status"></p>
+        <div id="pptDesign" style="margin-top:14px;border-top:1px solid #1e293b;padding-top:14px">
+          <span class="small" style="color:#cbd5e1;font-weight:700">PowerPoint design</span>
+          <div class="chips" id="pptThemes" style="margin-top:8px"></div>
+          <label class="field-inline" style="color:#e2e8f0;margin-top:10px"><input type="checkbox" id="pptImages" checked> Add pictures to slides (uses image generation)</label>
+        </div>
+        <div id="downloadRow" class="hidden" style="margin-top:14px">
+          <span class="small" style="color:#cbd5e1;font-weight:700">Download</span>
+          <div class="export-row" style="margin-top:8px">
+            <button id="pdfBtn" type="button" class="btn-ghost btn-small">PDF</button>
+            <button id="docxBtn" type="button" class="btn-ghost btn-small">Word</button>
+            <button id="xlsxBtn" type="button" class="btn-ghost btn-small">Excel</button>
+            <button id="pptBtn" type="button" class="btn-ghost btn-small">PowerPoint</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div id="outputs" style="margin-top:28px"></div>
+  </div>
+</section>
+
+<!-- ============ ONE PROMPT ============ -->
+<section class="section" id="prompt" style="padding-top:8px">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">One prompt</span>
+        <h2>Describe it. Attach your files. Get the materials.</h2>
+        <p>The studio reads your request and makes only what you ask for, up to four items. Attach a PDF of notes, a worksheet or a spreadsheet and it is used as the source.</p>
+      </div>
+    </div>
+    <div class="card">
+      <label for="smartPrompt" style="margin-top:0">What do you need?</label>
+      <textarea id="smartPrompt" rows="3" placeholder="Example: Grade 5 English lesson plan and slides on the present tense, with a short quiz"></textarea>
+      <div class="dropzone" style="margin-top:14px">
+        Attach files (optional): PDF, images, text, CSV, Excel (.xlsx). Up to 5 files, 20 MB each.
+        <input id="smartFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.xlsx">
+      </div>
+      <label class="field-inline"><input type="checkbox" id="smartIllus"> Add up to 3 classroom pictures</label>
+      <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button id="smartBtn" type="button" class="btn-primary">Create materials</button>
+        <span id="smartStatus" class="small muted hidden" role="status"></span>
+      </div>
+      <div id="smartOutput"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VIDEO ============ -->
+<section class="section" id="video" style="padding-top:8px">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">AI video</span>
+        <h2>Short educational videos from a prompt</h2>
+        <p>Free accounts get 10 videos a month. Premium is unlimited. A video usually takes a few minutes; this page checks on it for you.</p>
+      </div>
+    </div>
+    <div class="split">
+      <div class="card">
+        <label for="videoPrompt" style="margin-top:0">Describe the video</label>
+        <textarea id="videoPrompt" rows="5" placeholder="A 20-second animated explainer of the water cycle for Grade 4, bright colours, friendly narrator"></textarea>
+        <div style="margin-top:14px"><button id="videoBtn" type="button" class="btn-primary">Generate video</button></div>
+        <p class="tools-note">Describe the scene, the style and the length. Avoid real people and copyrighted characters.</p>
+      </div>
+      <div class="card">
+        <h3 style="font-size:16px">Your video</h3>
+        <div id="videoStatus" class="notice hidden" style="margin-top:12px" role="status"></div>
+        <div id="videoProgress" class="progress-line hidden"><i></i></div>
+        <div id="videoResult" class="hidden">
+          <div class="video-box"><video id="videoPlayer" controls playsinline preload="metadata"></video></div>
+          <p style="margin-top:12px"><a id="videoLink" class="btn btn-light btn-small" href="#" download>Download MP4</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PLANS ============ -->
+<section class="section" id="plans" style="padding-top:8px">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Plans</span>
+        <h2>Simple plans for teachers and schools</h2>
+        <p>Start free. Upgrade when you need unlimited generations, unlimited pictures and video, or the live voice tutor.</p>
+      </div>
+    </div>
+    <div class="plans" id="planCards"></div>
+    <div class="manage" id="manageRow" class="hidden">
+      <span class="small muted" id="manageNote"></span>
+      <button id="manageBtn" type="button" class="btn-light" style="border:1px solid var(--line-2)">Manage subscription</button>
+    </div>
+    <p id="planNotice" class="notice hidden" style="margin-top:16px"></p>
+    <p class="tools-note" style="text-align:center;margin-top:18px">Prices shown in USD per year. Payments are handled securely by Stripe.</p>
+  </div>
+</section>
+
+<!-- ============ CURRICULUM ============ -->
+<section class="section" id="curriculum" style="padding-top:8px">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Global curriculum</span>
+        <h2>National and international syllabuses</h2>
+        <p>Every country is available. Named systems are listed for each country, and international programmes apply everywhere.</p>
+      </div>
+    </div>
+    <div class="cur-grid">
+      <div class="card cur-card">
+        <h3>International programmes</h3>
+        <div class="cur-list" id="intlList"></div>
+      </div>
+      <div class="card cur-card">
+        <h3>Countries with named systems</h3>
+        <div class="cur-list" id="namedList"></div>
+        <details class="country-list">
+          <summary>Browse all countries</summary>
+          <div class="cur-list" id="countryList"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap">
+    <div>© <span id="year"></span> Richard AI Studio. Materials are AI drafts: check them against your official syllabus before use.</div>
+    <div><a href="/chat.html">AI Chat</a> · <a href="/voice.html">Voice Tutor</a> · <a href="#plans">Plans</a></div>
+  </div>
+</footer>
+
+<script src="/shared/catalog.js"></script>
 <script>
-let userEmail=localStorage.getItem('userEmail')||'',currentType='lesson-plan',currentTitle='',currentText='',currentFlashcards=[];
-const $=id=>document.getElementById(id);
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[char]);
-}
+(function(){
+'use strict';
 
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const C = window.STUDIO_CATALOG;
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const UNLIMITED = null; // the server sends null for unlimited limits (JSON cannot hold Infinity)
 
+let userEmail = localStorage.getItem('userEmail') || '';
+let account = null;
+let currentText = '', currentTitle = '', slidesText = '', currentImages = [];
+let visualIdeas = [];
+
+const SUBJECTS = ['English','Maths','Science','Social Studies','Arabic','Computing / ICT','Art','Music','Physical education','Other'];
+const TOPICS = {
+  'English': ['Daily routines','Tenses','Reading comprehension','Vocabulary','Grammar','Writing a letter','Story writing'],
+  'Maths': ['Addition and subtraction','Multiplication','Fractions','Decimals','Shapes','Measurement','Word problems'],
+  'Science': ['Living things','Plants','Matter','Forces','Energy','Human body','Weather'],
+  'Social Studies': ['Families and communities','Maps','History','Our country','Economics basics'],
+  'Arabic': ['Reading','Writing','Grammar','Vocabulary'],
+  'Computing / ICT': ['Computer basics','Typing','Internet safety','Coding basics'],
+  'Art': ['Colours','Drawing','Craft'],
+  'Music': ['Rhythm','Pitch','Singing','Instruments'],
+  'Physical education': ['Movement skills','Teamwork','Healthy habits'],
+  'Other': []
+};
+const OUTPUTS = [
+  ['lesson-plan','Lesson plan'],['dlp','Daily lesson plan (DLP)'],['slides','PowerPoint outline'],['worksheet','Worksheet'],
+  ['quiz','Quiz'],['flashcards','Flash cards'],['notes','Student notes'],['question-paper','Test paper'],
+  ['rubric','Rubric'],['reading','Reading passage'],['story','Story'],['game','Classroom game'],
+  ['project','Project'],['esl-activities','ESL activities'],['esl-games','ESL games'],['ebook','Ebook'],
+  ['excel-sheet','Excel plan'],['parent-letter','Parent letter'],['report','Progress report'],['remarks','Report-card remarks'],
+  ['design','Display design'],['illustrations','Pictures']
+];
+const OUTPUT_LABEL = Object.fromEntries(OUTPUTS);
+const DETAIL_OPTIONS = {
+  duration:['30 minutes','45 minutes','60 minutes'],
+  level:['Beginner','Elementary','Intermediate','Advanced'],
+  size:['Small (under 15)','Medium (15 to 30)','Large (over 30)'],
+  needs:['None','ESL / English learners','Visual learners','Learning difficulties','Gifted / extension','Mixed ability'],
+  count:['3','5','10','15','20']
+};
+const DETAIL_DEFAULT = {duration:'45 minutes',level:'Intermediate',size:'Medium (15 to 30)',needs:'None',count:'10'};
+const pick = {grade:'',subject:'',topic:'',outputs:[],activities:[],...DETAIL_DEFAULT};
+
+/* ---------- markdown-ish rendering for generated text ---------- */
 function renderMarkdown(md){
-  const escapeHTML = s => s
-    .replace(/&/g,"&amp;")
-    .replace(/</g,"&lt;")
-    .replace(/>/g,"&gt;")
-    .replace(/"/g,"&quot;")
-    .replace(/'/g,"&#39;");
-
-  const inline = s => escapeHTML(s)
-    .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g,"<em>$1</em>")
-    .replace(/`(.+?)`/g,"<code>$1</code>");
-
-const lines = String(md || "")
-  .replace(/\\\*/g,"*")
-  .replace(/\\#/g,"#")
-  .replace(/\\-/g,"-")
-  .replace(/\r\n/g,"\n")
-  .split("\n");
-  let html = "";
-  let paragraph = [];
-  let list = "";
-
-  function flushParagraph(){
-    if(paragraph.length){
-      html += "<p>" + inline(paragraph.join(" ")) + "</p>";
-      paragraph = [];
-    }
-  }
-
-  function closeList(){
-    if(list){
-      html += "</" + list + ">";
-      list = "";
-    }
-  }
-
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`(.+?)`/g,'<code>$1</code>');
+  const lines = String(md||'').replace(/\\\*/g,'*').replace(/\\#/g,'#').replace(/\r\n/g,'\n').split('\n');
+  let html='', para=[], list='';
+  const flush=()=>{ if(para.length){ html+='<p>'+inline(para.join(' '))+'</p>'; para=[]; } };
+  const close=()=>{ if(list){ html+='</'+list+'>'; list=''; } };
   for(const line of lines){
-    const s = line.trim();
-
-    if(!s){
-      flushParagraph();
-      closeList();
-      continue;
-    }
-
-    const heading = s.match(/^(#{1,3})\s+(.+)$/);
-    if(heading){
-      flushParagraph();
-      closeList();
-      const level = heading[1].length;
-      html += "<h" + level + ">" + inline(heading[2]) + "</h" + level + ">";
-      continue;
-    }
-
-    if(/^(-{3,}|\*{3,})$/.test(s)){
-      flushParagraph();
-      closeList();
-      html += "<hr>";
-      continue;
-    }
-
-    const bullet = s.match(/^[-*]\s+(.+)$/);
-    const numbered = s.match(/^\d+[.)]\s+(.+)$/);
-
-    if(bullet || numbered){
-      flushParagraph();
-      const newList = bullet ? "ul" : "ol";
-      if(list !== newList){
-        closeList();
-        html += "<" + newList + ">";
-        list = newList;
-      }
-      html += "<li>" + inline((bullet || numbered)[1]) + "</li>";
-      continue;
-    }
-
-    closeList();
-    paragraph.push(s);
+    const s=line.trim();
+    if(!s){ flush(); close(); continue; }
+    const h=s.match(/^(#{1,3})\s+(.+)$/);
+    if(h){ flush(); close(); const n=h[1].length; html+='<h'+n+'>'+inline(h[2])+'</h'+n+'>'; continue; }
+    if(/^(-{3,}|\*{3,})$/.test(s)){ flush(); close(); html+='<hr>'; continue; }
+    const b=s.match(/^[-*]\s+(.+)$/), nb=s.match(/^\d+[.)]\s+(.+)$/);
+    if(b||nb){ flush(); const t=b?'ul':'ol'; if(list!==t){ close(); html+='<'+t+'>'; list=t; } html+='<li>'+inline((b||nb)[1])+'</li>'; continue; }
+    if(/^VISUAL PROMPT/i.test(s)){ flush(); close(); html+='<p class="small muted"><em>'+inline(s)+'</em></p>'; continue; }
+    close(); para.push(s);
   }
+  flush(); close();
+  return html;
+}
+function visualPromptsFrom(text){
+  return String(text||'').split(/\r?\n/).map(l=>l.match(/^\s*(?:VISUAL PROMPT|Image prompt)\s*:\s*(.+)$/i)).filter(Boolean).map(m=>m[1].trim()).filter(t=>t.length>12).slice(0,4);
+}
 
-  flushParagraph();
-  closeList();
-    return html;
+/* ---------- network ---------- */
+async function postJSON(url, body){
+  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j = {}; try { j = await r.json(); } catch(_){}
+  if(!r.ok){ const e = new Error(j.error || 'Something went wrong. Please try again.'); e.upgrade = !!j.upgrade; throw e; }
+  return j;
 }
-function setAuthStatus(text, isError){
-  const el=$('authStatus');
-  if(!el) return;
-  el.textContent=text;
-  el.style.color=isError?'#b91c1c':'#166534';
+function notice(el, text, kind){
+  el.textContent = text;
+  el.className = 'notice ' + (kind||'');
+  el.classList.remove('hidden');
 }
-function showSignedIn(email){
-  userEmail=email;
-  localStorage.setItem('userEmail',email);
-  setAuthStatus('Signed in as '+email+'. Your sign-in is remembered on this device.', false);
-  $('signInBtn').textContent='Sign out';
-  $('email').value=email;
+function requireSignIn(){
+  if(userEmail) return true;
+  $('email').focus();
+  $('signedOut').scrollIntoView({behavior:'smooth',block:'center'});
+  setAuthStatus('Sign in first. Enter your email above.', 'bad');
+  return false;
 }
-function signOut(){
-  userEmail='';
-  localStorage.removeItem('userEmail');
-  setAuthStatus('You are signed out.', false);
-  $('signInBtn').textContent='Sign in / Continue';
+function setAuthStatus(text, kind){ const el=$('authStatus'); el.textContent=text; el.style.color = kind==='bad' ? '#fecaca' : '#bbf7d0'; }
+
+/* ---------- account and plan ---------- */
+const PLAN_NAME = {free:'Free', pro:'Pro', premium:'Premium'};
+function meter(label, used, limit){
+  const unlimited = limit === UNLIMITED || limit === undefined;
+  const pct = unlimited ? 100 : Math.min(100, Math.round(((used||0)/Math.max(1,limit))*100));
+  const text = unlimited ? 'Unlimited' : (used||0)+' of '+limit+' used';
+  return '<div class="meter-top"><span>'+label+'</span><span>'+text+'</span></div><div class="meter-bar '+(unlimited?'unlimited':'')+'"><i style="width:'+pct+'%"></i></div>';
+}
+function renderAccount(){
+  const signedIn = !!(userEmail && account);
+  $('signedOut').classList.toggle('hidden', signedIn);
+  $('signedIn').classList.toggle('hidden', !signedIn);
+  $('navSignBtn').textContent = signedIn ? 'Sign out' : 'Sign in';
+  const plan = signedIn ? account.plan : 'guest';
+  $('planPill').textContent = signedIn ? PLAN_NAME[account.plan]+' plan' : 'Guest';
+  $('planPill').className = 'planpill ' + (signedIn ? account.plan : '');
+  if(!signedIn) return;
+  $('whoEmail').textContent = userEmail;
+  $('cardPlan').textContent = PLAN_NAME[plan];
+  $('cardPlan').className = 'badge ' + (plan==='free' ? '' : 'green');
+  $('meterGen').innerHTML = meter('Generations this month', account.usage, account.limit);
+  $('meterVideo').innerHTML = meter('AI videos this month', account.videoUsage, account.videoLimit);
+  $('meterChat').innerHTML = meter('AI chat messages', account.chatUsage, account.chatLimit);
+  renderPlans();
+}
+async function refreshAccount(){
+  if(!userEmail) return;
+  try{
+    const j = await postJSON('/api/auth', {email:userEmail});
+    account = j.user;
+    renderAccount();
+  }catch(err){ /* keep the last known account */ }
 }
 async function signIn(){
-  if(userEmail){ signOut(); return; }
-  const email=$('email').value.trim().toLowerCase();
-  if(!email||!email.includes('@')){ setAuthStatus('Enter a valid email address.', true); return; }
-  const btn=$('signInBtn');
-  btn.disabled=true;
-  setAuthStatus('Signing in…', false);
+  if(userEmail){ return signOut(); }
+  const email = $('email').value.trim().toLowerCase();
+  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
+  $('signInBtn').disabled = true; setAuthStatus('Signing in…');
   try{
-    const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
-    let j={};
-    try{ j=await r.json(); }catch(_){}
-    if(!r.ok){ setAuthStatus(j.error||'Sign in failed. Please try again.', true); return; }
-    showSignedIn(j.user.email);
-  }catch(err){
-    setAuthStatus('Could not reach the server. Check your internet connection and try again.', true);
-  }finally{
-    btn.disabled=false;
-  }
+    const j = await postJSON('/api/auth', {email});
+    userEmail = j.user.email; account = j.user;
+    localStorage.setItem('userEmail', userEmail);
+    setAuthStatus('Signed in.');
+    renderAccount();
+  }catch(err){ setAuthStatus(err.message, 'bad'); }
+  finally{ $('signInBtn').disabled = false; }
+}
+function signOut(){
+  userEmail=''; account=null; localStorage.removeItem('userEmail');
+  renderAccount(); setAuthStatus('You are signed out.');
 }
 $('signInBtn').addEventListener('click', signIn);
 $('email').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
-if(userEmail){ showSignedIn(userEmail); }$('docxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('docxBtn').disabled=true;try{const r=await fetch('/api/generate-docx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('docxBtn').disabled=false}});
-$('xlsxBtn').addEventListener('click',async()=>{if(!currentText)return alert('Generate something first.');$('xlsxBtn').disabled=true;try{const r=await fetch('/api/generate-xlsx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,content:currentText})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('xlsxBtn').disabled=false}});
-$('pptBtn').addEventListener('click',async()=>{if(!slidesText)return alert('Tick "PPT (Slides)" and press Create first.');const slides=(slidesText.match(/SLIDE\s+\d+[\s\S]*?(?=SLIDE\s+\d+|$)/gi)||[]).map(b=>({title:(b.match(/Title:\s*(.+)/i)||[])[1]||'Slide',bullets:(b.match(/Bullets:\s*([\s\S]*?)(Speaker notes:|Image prompt:|$)/i)||[])[1]||'',notes:(b.match(/Speaker notes:\s*([\s\S]*?)(Image prompt:|$)/i)||[])[1]||''}));if(!slides.length)return alert('No slides found.');$('pptBtn').disabled=true;try{const r=await fetch('/api/generate-ppt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,title:currentTitle,slides})});const j=await r.json();if(!r.ok)throw new Error(j.error);window.open(j.downloadUrl,'_blank')}catch(err){alert(err.message)}finally{$('pptBtn').disabled=false}});
+$('navSignBtn').addEventListener('click', ()=>{ if(userEmail){ signOut(); } else { $('email').focus(); $('signedOut').scrollIntoView({behavior:'smooth',block:'center'}); } });
+$('signOutBtn').addEventListener('click', signOut);
 
-// Curriculum and country: remembered on this device, sent with every generation.
-function currentCurriculum(){
-  const sel=$('curriculum').value;
-  if(sel==='__custom') return $('customCurriculum').value.trim();
-  return sel;
+/* ---------- plans and upgrades ---------- */
+const PLAN_DEFS = [
+  {id:'free', name:'Free', price:'$0', per:'forever', tagline:'Try the studio', featured:false,
+   features:['15 generations a month, including pictures and illustrations','10 AI videos a month','150 AI chat messages a month','20 voice messages a day','All 22 outputs and the full curriculum list','Pictures and illustrations added to lessons, slides and worksheets','Download PDF, Word, Excel and PowerPoint']},
+  {id:'pro', name:'Pro', price:'$199', per:'per year', tagline:'For teachers who create every week', featured:true,
+   features:['Unlimited generations','Pictures and illustrations on every output','AI video inside the studio (counted per video)','AI chat with file uploads','100 voice messages per day','PDF, Word, Excel and PowerPoint downloads','Ebooks, reports and printable packs']},
+  {id:'premium', name:'Premium', price:'$499', per:'per year', tagline:'For schools and power users', featured:false,
+   features:['Everything in Pro','Unlimited AI video generation','Unlimited voice chat','Live voice tutor (real-time speech)','Priority support']}
+];
+function renderPlans(){
+  const current = account ? account.plan : null;
+  const rank = {free:0,pro:1,premium:2};
+  $('planCards').innerHTML = PLAN_DEFS.map(p=>{
+    let action;
+    if(current === p.id) action = '<button class="btn-light btn-block" disabled>Current plan</button>';
+    else if(p.id==='free') action = '<button class="btn-light btn-block" disabled>Included</button>';
+    else if(current && rank[current] > rank[p.id]) action = '<button class="btn-light btn-block" disabled>Included in your plan</button>';
+    else action = '<button class="'+(p.id==='premium'?'btn-amber':'btn-primary')+' btn-block" data-plan="'+p.id+'">'+(current && current!=='free' ? 'Upgrade to '+p.name : 'Choose '+p.name)+'</button>';
+    return '<article class="plan '+(p.featured?'featured':'')+'">'+(p.featured?'<span class="ribbon">Most popular</span>':'')+
+      '<h3>'+p.name+'</h3><p class="tagline">'+p.tagline+'</p>'+
+      '<div class="price"><b>'+p.price+'</b><span>'+p.per+'</span></div>'+
+      '<ul>'+p.features.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>'+action+
+      (p.id==='free' ? '<p class="plan-foot">No card needed</p>' : '<p class="plan-foot">Cancel any time from Manage subscription</p>')+
+    '</article>';
+  }).join('');
+  const manageRow = $('manageRow');
+  manageRow.classList.toggle('hidden', !(current && current !== 'free'));
+  $('manageNote').textContent = current && current!=='free' ? 'Your '+PLAN_NAME[current]+' plan is active.' : '';
 }
-function currentCountry(){
-  const sel=$('country').value;
-  if(sel==='__other') return $('customCountry').value.trim();
-  return sel;
+document.addEventListener('click', async e=>{
+  const btn = e.target.closest('button[data-plan]');
+  if(!btn) return;
+  if(!requireSignIn()) return;
+  btn.disabled = true;
+  try{
+    const j = await postJSON('/api/create-checkout', {email:userEmail, plan:btn.dataset.plan});
+    window.location = j.checkoutUrl;
+  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
+  finally{ btn.disabled = false; }
+});
+$('manageBtn').addEventListener('click', async ()=>{
+  if(!requireSignIn()) return;
+  try{
+    const j = await postJSON('/api/billing-portal', {email:userEmail});
+    window.location = j.url;
+  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
+});
+(function handleReturnFromCheckout(){
+  const p = new URLSearchParams(window.location.search);
+  const status = p.get('upgrade');
+  if(!status) return;
+  const email = p.get('email');
+  if(email && !userEmail){ userEmail = email.toLowerCase(); localStorage.setItem('userEmail', userEmail); }
+  if(status==='success'){
+    notice($('planNotice'), 'Thank you. Your upgrade is being confirmed. If your plan does not change within a minute, refresh this page.', 'ok');
+    setTimeout(refreshAccount, 2500);
+  } else if(status==='cancelled'){
+    notice($('planNotice'), 'Checkout was cancelled. Your plan has not changed.', 'warn');
+  }
+  history.replaceState(null,'',window.location.pathname + '#plans');
+})();
+
+/* ---------- curriculum and country ---------- */
+function fillCountries(){
+  $('country').innerHTML = '<option value="">Choose a country</option>' +
+    C.countries.map(c=>'<option>'+esc(c)+'</option>').join('') +
+    '<option value="__other">Other: type my own</option>';
 }
-function curriculumFields(){
-  return { country: currentCountry(), curriculum: currentCurriculum() };
+function fillCurricula(country){
+  const list = country && country !== '__other' ? C.curriculaFor(country) : {national:[], international:C.international};
+  const nationalLabel = country && country !== '__other' ? 'National systems: '+country : 'National systems';
+  const optionsOf = arr => arr.map(v=>'<option>'+esc(v)+'</option>').join('');
+  $('curriculum').innerHTML = '<option value="">Choose a syllabus (optional)</option>' +
+    (list.national.length ? '<optgroup label="'+esc(nationalLabel)+'">'+optionsOf(list.national)+'</optgroup>' : '') +
+    '<optgroup label="International programmes">'+optionsOf(list.international)+'</optgroup>' +
+    '<option value="__custom">Other: type my own</option>';
 }
+function currentCountry(){ const v=$('country').value; return v==='__other' ? $('customCountry').value.trim() : v; }
+function currentCurriculum(){ const v=$('curriculum').value; return v==='__custom' ? $('customCurriculum').value.trim() : v; }
+function curriculumFields(){ return {country: currentCountry(), curriculum: currentCurriculum()}; }
+function refreshSummary(){ updateSummary(); }
+
 $('country').addEventListener('change', ()=>{
-  const other=$('country').value==='__other';
-  $('customCountry').classList.toggle('hidden', !other);
-  localStorage.setItem('country', $('country').value);
+  const v=$('country').value;
+  $('customCountry').classList.toggle('hidden', v!=='__other');
+  fillCurricula(v);
+  localStorage.setItem('country', v);
+  localStorage.setItem('curriculum', '');
+  updateSummary();
 });
-$('customCountry').addEventListener('input', ()=>localStorage.setItem('customCountry', $('customCountry').value));
 $('curriculum').addEventListener('change', ()=>{
-  const custom=$('curriculum').value==='__custom';
-  $('customCurriculum').classList.toggle('hidden', !custom);
+  $('customCurriculum').classList.toggle('hidden', $('curriculum').value!=='__custom');
   localStorage.setItem('curriculum', $('curriculum').value);
+  updateSummary();
 });
-$('customCurriculum').addEventListener('input', ()=>localStorage.setItem('customCurriculum', $('customCurriculum').value));
+$('customCountry').addEventListener('input', ()=>{ localStorage.setItem('customCountry', $('customCountry').value); updateSummary(); });
+$('customCurriculum').addEventListener('input', ()=>{ localStorage.setItem('customCurriculum', $('customCurriculum').value); updateSummary(); });
+
+fillCountries();
 (function restoreCurriculum(){
-  const c=localStorage.getItem('curriculum'); if(c!==null) $('curriculum').value=c;
-  $('customCurriculum').value=localStorage.getItem('customCurriculum')||'';
-  const cc=localStorage.getItem('country'); if(cc!==null) $('country').value=cc;
-  $('customCountry').value=localStorage.getItem('customCountry')||'';
+  const c = localStorage.getItem('country');
+  if(c!==null && c!=='') $('country').value = c;
+  $('customCountry').value = localStorage.getItem('customCountry') || '';
   $('customCountry').classList.toggle('hidden', $('country').value!=='__other');
+  fillCurricula($('country').value);
+  const cur = localStorage.getItem('curriculum');
+  if(cur!==null && cur!=='') $('curriculum').value = cur;
+  $('customCurriculum').value = localStorage.getItem('customCurriculum') || '';
   $('customCurriculum').classList.toggle('hidden', $('curriculum').value!=='__custom');
 })();
 
+/* ---------- stats and footer ---------- */
+document.querySelectorAll('[data-count]').forEach(el=>{
+  const k = el.dataset.count;
+  el.textContent = k==='countries' ? C.counts.countries : k==='systems' ? C.counts.systems : el.textContent;
+});
+function renderCatalogLists(){
+  $('intlList').innerHTML = C.international.map(v=>'<span>'+esc(v)+'</span>').join('');
+  const named = Object.keys(C.national);
+  $('namedList').innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
+  $('countryList').innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
+}
+renderCatalogLists();
+$('year').textContent = new Date().getFullYear();
 
-// Make materials: class -> subject -> topic -> outputs -> Create. Remembers recent setups.
-const SUBJECTS=["English","Maths","Science","Social Studies","Arabic","Computer","Art","Other"];
-const TOPICS={
-  "English":["Daily Routines","Tenses","Reading comprehension","Vocabulary","Grammar","Writing a letter","Story writing"],
-  "Maths":["Addition and subtraction","Multiplication","Fractions","Decimals","Shapes","Measurement","Word problems"],
-  "Science":["Living things","Plants","Matter","Forces","Energy","Human body","Weather"],
-  "Social Studies":["Families and communities","Maps","History","Our country","Economics basics"],
-  "Arabic":["Reading","Writing","Grammar","Vocabulary"],
-  "Computer":["Computer basics","Typing","Internet safety","Coding basics"],
-  "Art":["Colours","Drawing","Craft"],
-  "Other":[]
-};
-const OUTPUTS=[["dlp","DLP"],["lesson-plan","Lesson plan"],["slides","PPT (Slides)"],["worksheet","Worksheet"],["quiz","Quiz"],["flashcards","Flash cards"],["notes","Notes"],["question-paper","Test paper"],["report","Report"],["remarks","Remarks"],["design","Design"],["illustrations","Pictures"]];
-const OUTPUT_LABEL=Object.fromEntries(OUTPUTS);
-const DETAIL_OPTIONS={
-  duration:["30 minutes","45 minutes","60 minutes"],
-  level:["Beginner","Elementary","Intermediate","Advanced"],
-  size:["Small (under 15)","Medium (15 to 30)","Large (over 30)"],
-  needs:["None","ESL / English learners","Visual learners","Learning difficulties","Gifted / extension","Mixed ability"],
-  count:["3","5","10","15","20"]
-};
-const DETAIL_DEFAULT={duration:"45 minutes",level:"Intermediate",size:"Medium (15 to 30)",needs:"None",count:"10",activities:[]};
-let pick={grade:"",subject:"",topic:"",outputs:[],...DETAIL_DEFAULT};
-let slidesText='';
+/* ---------- class, subject, topic ---------- */
+function loadRecent(){ try{ return JSON.parse(localStorage.getItem('recentSetups')||'[]'); }catch(_){ return []; } }
+function saveRecent(setup){
+  const list=[setup].concat(loadRecent().filter(x=>!(x.grade===setup.grade&&x.subject===setup.subject&&x.topic===setup.topic))).slice(0,5);
+  localStorage.setItem('recentSetups', JSON.stringify(list));
+  renderRecent();
+}
+function renderRecent(){
+  const list=loadRecent();
+  $('recentBox').classList.toggle('hidden', list.length===0);
+  $('recentGrid').innerHTML = list.map((x,i)=>'<button type="button" class="chip" data-recent="'+i+'">'+esc(x.grade+' · '+x.subject+' · '+x.topic)+'</button>').join('');
+}
+renderRecent();
+
+function showStep(id){ $(id).classList.remove('hidden'); }
+function hideStep(id){ $(id).classList.add('hidden'); }
+function markDone(){ ['stepCurriculum','stepClass','subjectStep','topicStep','detailsStep','outputStep'].forEach(()=>{}); }
+
 function renderDetails(){
   document.querySelectorAll('[data-group]').forEach(grid=>{
-    const key=grid.dataset.group;
-    grid.innerHTML=DETAIL_OPTIONS[key].map(v=>`<button type="button" data-key="${key}" data-value="${escapeHtml(v)}" class="${pick[key]===v?'picked':''}">${escapeHtml(v)}</button>`).join('');
+    const key = grid.dataset.group;
+    grid.innerHTML = DETAIL_OPTIONS[key].map(v=>'<button type="button" class="chip '+(pick[key]===v?'picked':'')+'" data-key="'+key+'" data-value="'+esc(v)+'">'+esc(v)+'</button>').join('');
   });
 }
 renderDetails();
@@ -248,197 +760,349 @@ document.querySelectorAll('[data-group]').forEach(grid=>grid.addEventListener('c
 $('activityGrid').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
   const v=btn.dataset.activity;
-  pick.activities=pick.activities.includes(v)? pick.activities.filter(x=>x!==v) : pick.activities.concat(v);
+  pick.activities = pick.activities.includes(v) ? pick.activities.filter(x=>x!==v) : pick.activities.concat(v);
   btn.classList.toggle('picked', pick.activities.includes(v));
 });
 
-function showStep(id){ $(id).classList.remove('hidden'); }
-function hideStep(id){ $(id).classList.add('hidden'); }
-function setPicked(gridSel, btn, on){ btn.classList.toggle('picked', on); }
-function clearPicked(gridSel){ document.querySelectorAll(gridSel+' button').forEach(b=>b.classList.remove('picked')); }
-function summary(){
-  const parts=[pick.grade,pick.subject,pick.topic,pick.outputs.map(o=>OUTPUT_LABEL[o]).join(' + ')].filter(Boolean);
-  $('pickSummary').textContent=parts.length? 'Selected: '+parts.join(' · '):'';
-  $('createBtn').disabled=!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length);
+function setClassPicked(grade){
+  document.querySelectorAll('.classBtn').forEach(b=>b.classList.toggle('picked', b.dataset.class===grade));
 }
-function loadRecent(){ try{ return JSON.parse(localStorage.getItem('recentSetups')||'[]'); }catch(_){ return []; } }
-function saveRecent(setup){
-  const list=[setup].concat(loadRecent().filter(x=>!(x.grade===setup.grade&&x.subject===setup.subject&&x.topic===setup.topic))).slice(0,5);
-  localStorage.setItem('recentSetups', JSON.stringify(list));
-  renderRecent();
+function chooseClass(grade){
+  pick.grade = grade; pick.subject=''; pick.topic=''; pick.outputs=[];
+  setClassPicked(grade);
+  $('subjectGrid').innerHTML = SUBJECTS.map(s=>'<button type="button" class="chip" data-subject="'+esc(s)+'">'+esc(s)+'</button>').join('');
+  showStep('subjectStep'); hideStep('topicStep'); hideStep('detailsStep'); hideStep('outputStep');
+  updateSummary();
+  $('subjectStep').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-function renderRecent(){
-  const list=loadRecent();
-  $('recentBox').classList.toggle('hidden', list.length===0);
-  $('recentGrid').innerHTML=list.map((x,i)=>`<button type="button" data-recent="${i}">${escapeHtml(x.grade+' · '+x.subject+' · '+x.topic)}</button>`).join('');
+document.querySelectorAll('.classBtn').forEach(btn=>btn.addEventListener('click',()=>chooseClass(btn.dataset.class)));
+
+function chooseSubject(subject, btn){
+  pick.subject = subject; pick.topic=''; pick.outputs=[];
+  $('subjectGrid').querySelectorAll('button').forEach(b=>b.classList.toggle('picked', b===btn));
+  const topics = TOPICS[subject] || [];
+  $('topicGrid').innerHTML = topics.length
+    ? topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join('')
+    : '<span class="small muted">No preset topics for this subject. Type your topic below, or ask the AI for suggestions.</span>';
+  showStep('topicStep'); hideStep('detailsStep'); hideStep('outputStep');
+  updateSummary();
+  $('topicStep').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-renderRecent();
-
-$('recentGrid').addEventListener('click',e=>{
-  const btn=e.target.closest('button'); if(!btn) return;
-  const x=loadRecent()[+btn.dataset.recent]; if(!x) return;
-  pick={...pick,grade:x.grade,subject:x.subject,topic:x.topic,outputs:x.outputs.slice(),...(x.details||{})};
-  renderDetails();
-  clearPicked('#classGridWrap');
-  document.querySelectorAll('.classBtn').forEach(b=>b.classList.toggle('picked', b.dataset.class===x.grade));
-  $('subjectGrid').innerHTML=SUBJECTS.map(s=>`<button type="button" data-subject="${s}" class="${s===x.subject?'picked':''}">${s}</button>`).join('');
-  $('topicGrid').innerHTML=(TOPICS[x.subject]||[]).map(t=>`<button type="button" data-topic="${t}" class="${t===x.topic?'picked':''}">${t}</button>`).join('');
-  if(x.topic && !(TOPICS[x.subject]||[]).includes(x.topic)) $('ownTopic').value=x.topic;
-  showOutputs();
-  showStep('subjectStep'); showStep('topicStep');
-  summary();
-});
-
-document.querySelectorAll('.classBtn').forEach(btn=>btn.addEventListener('click',()=>{
-  pick={...pick,grade:btn.dataset.class,subject:'',topic:'',outputs:[]};
-  document.querySelectorAll('.classBtn').forEach(b=>b.classList.toggle('picked', b===btn));
-  $('subjectGrid').innerHTML=SUBJECTS.map(s=>`<button type="button" data-subject="${s}">${s}</button>`).join('');
-  showStep('subjectStep'); hideStep('topicStep'); hideStep('outputStep');
-  summary(); $('subjectStep').scrollIntoView({behavior:'smooth',block:'nearest'});
-}));
-
 $('subjectGrid').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
-  pick.subject=btn.dataset.subject; pick.topic=''; pick.outputs=[];
-  clearPicked('#subjectGrid'); setPicked('#subjectGrid', btn, true);
-  $('topicGrid').innerHTML=(TOPICS[pick.subject]||[]).map(t=>`<button type="button" data-topic="${t}">${t}</button>`).join('');
-  showStep('topicStep'); hideStep('outputStep');
-  summary(); $('topicStep').scrollIntoView({behavior:'smooth',block:'nearest'});
+  chooseSubject(btn.dataset.subject, btn);
 });
 
 function showOutputs(){
-  $('outputGrid').innerHTML=OUTPUTS.map(([v,l])=>`<button type="button" data-output="${v}" class="${pick.outputs.includes(v)?'picked':''}">${l}</button>`).join('');
+  $('outputGrid').innerHTML = OUTPUTS.map(([v,l])=>'<button type="button" class="chip '+(pick.outputs.includes(v)?'picked':'')+'" data-output="'+v+'">'+esc(l)+'</button>').join('');
   showStep('outputStep');
-  summary();
+  updateSummary();
 }
 function chooseTopic(t){
-  pick.topic=t; pick.outputs=[];
-  showStep('detailsStep'); showStep('extrasStep');
+  pick.topic = t; pick.outputs = [];
+  showStep('detailsStep');
   showOutputs();
   $('outputStep').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('topicGrid').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
-  clearPicked('#topicGrid'); setPicked('#topicGrid', btn, true);
+  $('topicGrid').querySelectorAll('button').forEach(b=>b.classList.toggle('picked', b===btn));
   chooseTopic(btn.dataset.topic);
 });
 $('useOwnTopic').addEventListener('click',()=>{
-  const t=$('ownTopic').value.trim(); if(t.length<2) return alert('Type a topic first.');
-  clearPicked('#topicGrid');
+  const t=$('ownTopic').value.trim();
+  if(t.length<2){ $('ownTopic').focus(); return; }
+  $('topicGrid').querySelectorAll('button').forEach(b=>b.classList.remove('picked'));
   chooseTopic(t);
 });
 $('suggestTopics').addEventListener('click', async ()=>{
-  if(!userEmail) return setAuthStatus('Sign in first to get topic suggestions.', true);
-  if(!pick.grade||!pick.subject) return alert('Choose a class and subject first.');
+  if(!requireSignIn()) return;
+  if(!pick.grade||!pick.subject){ notice($('startNote'), 'Choose a class and subject first.', 'warn'); return; }
   const btn=$('suggestTopics'); btn.disabled=true; btn.textContent='Finding topics…';
   try{
-    const r=await fetch('/api/suggest-topics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...curriculumFields(),email:userEmail,grade:pick.grade,subject:pick.subject})});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error);
-    $('topicGrid').innerHTML=j.topics.map(t=>`<button type="button" data-topic="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('');
-  }catch(err){ alert(err.message); }
+    const j = await postJSON('/api/suggest-topics', {...curriculumFields(), email:userEmail, grade:pick.grade, subject:pick.subject});
+    $('topicGrid').innerHTML = j.topics.map(t=>'<button type="button" class="chip" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join('');
+    notice($('startNote'), 'Topics follow '+(currentCurriculum()||'your chosen syllabus')+'. Pick one, or type your own.', 'ok');
+  }catch(err){ notice($('startNote'), err.message, 'bad'); }
   finally{ btn.disabled=false; btn.textContent='Suggest topics with AI'; }
 });
 $('outputGrid').addEventListener('click',e=>{
   const btn=e.target.closest('button'); if(!btn) return;
   const v=btn.dataset.output;
-  pick.outputs=pick.outputs.includes(v)? pick.outputs.filter(x=>x!==v) : pick.outputs.concat(v);
+  pick.outputs = pick.outputs.includes(v) ? pick.outputs.filter(x=>x!==v) : pick.outputs.concat(v);
   btn.classList.toggle('picked', pick.outputs.includes(v));
-  summary();
+  updateSummary();
+});
+$('recentGrid').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn) return;
+  const x=loadRecent()[+btn.dataset.recent]; if(!x) return;
+  pick.grade=x.grade; pick.subject=x.subject; pick.topic=x.topic; pick.outputs=(x.outputs||[]).slice();
+  Object.assign(pick, DETAIL_DEFAULT, x.details||{});
+  renderDetails(); setClassPicked(x.grade);
+  $('subjectGrid').innerHTML = SUBJECTS.map(s=>'<button type="button" class="chip '+(s===x.subject?'picked':'')+'" data-subject="'+esc(s)+'">'+esc(s)+'</button>').join('');
+  $('topicGrid').innerHTML = (TOPICS[x.subject]||[]).map(t=>'<button type="button" class="chip '+(t===x.topic?'picked':'')+'" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join('');
+  if(x.topic && !(TOPICS[x.subject]||[]).includes(x.topic)) $('ownTopic').value = x.topic;
+  showStep('subjectStep'); showStep('topicStep'); showStep('detailsStep'); showOutputs();
+  updateSummary();
 });
 
-async function makePictures(out){
-  const prompts=[`${pick.topic} for ${pick.grade} ${pick.subject} students`,`key idea of ${pick.topic}, simple classroom picture`,`${pick.topic} shown in everyday life`];
-  const r=await fetch('/api/generate-lesson-visuals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,prompts})});
-  const j=await r.json();
-  if(!r.ok) throw new Error(j.error);
-  const imgs=(j.images||[]).filter(x=>x.imageUrl);
-  if(!imgs.length) throw new Error('No pictures were returned. Please try again.');
-  out.insertAdjacentHTML('beforeend','<div class="card"><h3>Pictures</h3>'+imgs.map(x=>'<img src="'+x.imageUrl+'" style="max-width:100%;border-radius:10px;margin:6px 0">').join('')+'</div>');
-  return '';
+function updateSummary(){
+  const cur = [currentCountry(), currentCurriculum()].filter(Boolean).join(' · ');
+  $('sumCurriculum').textContent = cur || 'Not chosen';
+  $('sumClass').textContent = [pick.grade, pick.subject].filter(Boolean).join(' · ') || 'Not chosen';
+  $('sumTopic').textContent = pick.topic || 'Not chosen';
+  $('sumOutputs').textContent = pick.outputs.length ? pick.outputs.map(o=>OUTPUT_LABEL[o]).join(', ') : 'Not chosen';
+  const ready = !!(pick.grade && pick.subject && pick.topic && pick.outputs.length);
+  $('createBtn').disabled = !ready;
+  $('pickSummary').textContent = ready ? '' : '';
+  $('stepCurriculum').classList.toggle('done', !!cur);
+  $('stepClass').classList.toggle('done', !!pick.grade);
 }
+updateSummary();
+
+/* ---------- generation ---------- */
 async function generateOne(type){
-  const body={...curriculumFields(), email:userEmail, type,
+  const cf = curriculumFields();
+  const body = {...cf, email:userEmail, type,
     subject:pick.subject, topic:pick.topic, grade:pick.grade,
     duration:pick.duration, language:pick.level, classSize:pick.size,
-    needs:pick.needs, count:pick.count, task:[pick.activities.length?('Include these activity types: '+pick.activities.join(', ')+'.'):'', $('extra').value].filter(Boolean).join(' '),
+    needs:pick.needs, count:pick.count,
+    task:[pick.activities.length?('Include these activity types: '+pick.activities.join(', ')+'.'):'', $('extra').value].filter(Boolean).join(' '),
     title:pick.topic, audience:pick.grade, level:pick.level, chapters:5,
     purpose:$('extra').value||'Teach the topic clearly'};
-  const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const j=await r.json();
-  if(!r.ok) throw new Error(j.error);
+  const j = await postJSON('/api/generate', body);
   return j.result;
 }
+async function generatePictures(prompts){
+  const j = await postJSON('/api/generate-lesson-visuals', {email:userEmail, prompts});
+  return (j.images||[]).filter(x=>x.imageUrl);
+}
+function picturesHtml(images){
+  return '<div class="picture-grid">'+images.map(x=>'<figure><img src="'+x.imageUrl+'" alt="'+esc(x.prompt||'Classroom picture')+'"><figcaption>'+esc((x.prompt||'').slice(0,90))+'</figcaption></figure>').join('')+'</div>';
+}
+function outputCard(id, label, bodyHtml, copyText, extra){
+  return '<article class="output-card" data-out="'+id+'"><div class="output-head"><h3>'+esc(label)+'</h3><div class="export-row">'+
+    (extra || '')+(copyText ? '<button type="button" class="btn-export btn-small" data-copy="'+id+'">Copy text</button>' : '')+'</div></div><div class="output-body">'+bodyHtml+'</div></article>';
+}
+const copyStore = {};
 
 $('createBtn').addEventListener('click', async ()=>{
-  if(!userEmail) return setAuthStatus('Sign in first, then create your materials.', true);
-  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return alert('Please finish all four choices.');
-  const btn=$('createBtn'), st=$('startNote'), out=$('smartOutput');
-  btn.disabled=true; out.innerHTML='';
+  if(!requireSignIn()) return;
+  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return;
+  const btn=$('createBtn'), st=$('startNote'), out=$('outputs');
+  const autoPictures = $('autoPictures').checked;
+  const autoVideo = $('autoVideo').checked;
+  btn.disabled=true; out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
+  const textTypes = pick.outputs.filter(t=>t!=='illustrations');
+  const wantsPictureCard = pick.outputs.includes('illustrations');
   const made=[];
+  let stop=false, cardNo=0;
+  const notes=[];
+  const fallbackPrompts = () => [pick.topic+' for '+pick.grade+' '+pick.subject+' students', 'key idea of '+pick.topic+', simple classroom picture'];
   try{
-    for(let i=0;i<pick.outputs.length;i++){
-      const type=pick.outputs[i];
-      st.textContent='Making '+OUTPUT_LABEL[type]+' ('+(i+1)+' of '+pick.outputs.length+')…';
-      const text = type==='illustrations' ? await makePictures(out) : await generateOne(type);
-      made.push({type,label:OUTPUT_LABEL[type],text});
-      if(text) out.insertAdjacentHTML('beforeend','<div class="card"><h3>'+escapeHtml(OUTPUT_LABEL[type])+'</h3>'+renderMarkdown(text)+'</div>');
+    for(let i=0;i<textTypes.length && !stop;i++){
+      const type=textTypes[i];
+      st.textContent='Making '+OUTPUT_LABEL[type]+' ('+(i+1)+' of '+textTypes.length+')…';
+      try{
+        const text = await generateOne(type);
+        made.push({type,label:OUTPUT_LABEL[type],text});
+        const ideas = visualPromptsFrom(text);
+        visualIdeas.push(...ideas);
+        const id='t'+(cardNo++); copyStore[id]=text;
+        const pptExtra = type==='slides' ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Export PowerPoint</button>' : '';
+        out.insertAdjacentHTML('beforeend', outputCard(id, OUTPUT_LABEL[type], renderMarkdown(text), true, pptExtra));
+        if(autoPictures){
+          st.textContent='Making pictures for '+OUTPUT_LABEL[type]+'…';
+          const prompts = (ideas.length ? ideas : fallbackPrompts()).slice(0,3);
+          try{
+            const imgs = await generatePictures(prompts);
+            if(imgs.length){
+              currentImages.push(...imgs);
+              const card=out.querySelector('[data-out="'+id+'"] .output-body');
+              card && card.insertAdjacentHTML('beforeend', '<h4 style="margin-top:18px">Pictures and illustrations</h4>'+picturesHtml(imgs));
+            } else notes.push('No pictures for '+OUTPUT_LABEL[type]+'.');
+          }catch(err){
+            if(err.upgrade){ stop=true; notice(st, err.message, 'warn'); break; }
+            notes.push('Pictures for '+OUTPUT_LABEL[type]+': '+err.message);
+          }
+        }
+      }catch(err){
+        if(err.upgrade){ stop=true; notice(st, err.message, 'warn'); break; }
+        out.insertAdjacentHTML('beforeend', outputCard('e'+(cardNo++), OUTPUT_LABEL[type], '<p class="notice bad">'+esc(err.message)+'</p>', false));
+      }
     }
-    st.textContent='Made '+made.length+' item(s) for '+pick.topic+'.';
-    currentText=made.filter(m=>m.text).map(m=>'# '+m.label+'\n\n'+m.text).join('\n\n---\n\n');
-    slidesText=(made.find(m=>m.type==='slides')||{}).text||'';
-    if(currentText) $('downloadRow').classList.remove('hidden');
-    currentTitle=pick.topic; currentType=made[0].type;
-    saveRecent({grade:pick.grade,subject:pick.subject,topic:pick.topic,outputs:pick.outputs.slice(),details:{duration:pick.duration,level:pick.level,size:pick.size,needs:pick.needs}});
-  }catch(err){
-    st.textContent=(made.length? 'Stopped after '+made.length+' item(s). ':'')+err.message;
+    if(wantsPictureCard && !stop){
+      st.textContent='Making the picture set…';
+      try{
+        const images = await generatePictures((visualIdeas.length?visualIdeas:fallbackPrompts()).slice(0,4));
+        currentImages.push(...images);
+        out.insertAdjacentHTML('beforeend', outputCard('pics'+(cardNo++), 'Pictures', images.length?picturesHtml(images):'<p class="notice warn">No pictures were returned. Check that GEMINI_API_KEY is set on the server.</p>', false));
+      }catch(err){
+        if(err.upgrade){ notice(st, err.message, 'warn'); stop=true; }
+        else out.insertAdjacentHTML('beforeend', outputCard('pics'+(cardNo++), 'Pictures', '<p class="notice bad">'+esc(err.message)+'</p>', false));
+      }
+    }
+    if(autoVideo && !stop){
+      st.textContent='Making an AI video…';
+      const vidPrompt = 'Short, friendly, accurate animated educational video for '+pick.grade+' '+pick.subject+': '+pick.topic+'. Clear visuals, no on-screen text, suitable for classroom use.';
+      try{
+        const url = await runVideo(vidPrompt, msg=>{ st.textContent=msg; });
+        out.insertAdjacentHTML('beforeend', outputCard('vid'+(cardNo++), 'AI video', '<div class="video-box"><video controls playsinline preload="metadata" src="'+url+'"></video></div><p style="margin-top:12px"><a class="btn btn-light btn-small" href="'+url+'" download>Download MP4</a></p>', false));
+      }catch(err){
+        if(err.upgrade){ notice(st, err.message, 'warn'); stop=true; }
+        else notes.push('Video: '+err.message);
+      }
+    }
+    if(made.length){
+      currentTitle = pick.topic;
+      currentText = made.map(m=>'# '+m.label+'\n\n'+m.text).join('\n\n---\n\n');
+      slidesText = (made.find(m=>m.type==='slides')||{}).text || '';
+      $('downloadRow').classList.remove('hidden');
+      saveRecent({grade:pick.grade,subject:pick.subject,topic:pick.topic,outputs:pick.outputs.slice(),details:{duration:pick.duration,level:pick.level,size:pick.size,needs:pick.needs}});
+    }
+    if(!stop){
+      const extra = notes.length ? ' '+notes.join(' ') : '';
+      st.textContent = 'Done. '+made.length+' item'+(made.length===1?'':'s')+' for '+pick.topic+'.'+extra;
+    }
+    refreshAccount();
   }finally{
     btn.disabled=false;
+    updateSummary();
+    out.scrollIntoView({behavior:'smooth',block:'start'});
   }
 });
 
-document.querySelectorAll('button[data-plan]').forEach(btn=>btn.addEventListener('click', async ()=>{
-  if(!userEmail){ document.getElementById('signin').scrollIntoView({behavior:'smooth'}); return setAuthStatus('Sign in first, then choose a plan.', true); }
-  btn.disabled=true;
+/* copy buttons (event delegation covers every output card) */
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button[data-copy]'); if(!b) return;
+  const txt = copyStore[b.dataset.copy] || '';
+  navigator.clipboard && navigator.clipboard.writeText(txt).then(()=>{ b.textContent='Copied'; setTimeout(()=>b.textContent='Copy text',1600); }).catch(()=>{});
+});
+
+/* ---------- downloads ---------- */
+async function exportFile(url, body, button){
+  const old = button.textContent; button.disabled=true; button.textContent='Preparing…';
   try{
-    const r=await fetch('/api/create-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail, plan:btn.dataset.plan})});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error);
-    window.location=j.checkoutUrl;
-  }catch(err){ alert(err.message); }
-  finally{ btn.disabled=false; }
-}));
-
-
-$('smartBtn').addEventListener('click', async () => {
-  if (!userEmail) return setAuthStatus('Sign in first, then create your materials.', true);
-  const prompt = $('smartPrompt').value.trim();
-  const files = Array.from($('smartFiles').files || []);
-  if (!files.length && prompt.length < 5) return alert('Describe what you need, or attach a file.');
-  const btn = $('smartBtn'), st = $('smartStatus'), out = $('smartOutput');
-  btn.disabled = true; st.classList.remove('hidden'); st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML = '';
-  try {
-    const fd = new FormData();
-    fd.append('email', userEmail);
-    fd.append('prompt', prompt);
-    fd.append('illustrations', $('smartIllus').checked ? '1' : '0');
-    const cf = curriculumFields(); fd.append('country', cf.country); fd.append('curriculum', cf.curriculum);
-    files.forEach(f => fd.append('files', f));
-    const r = await fetch('/api/smart-generate', { method: 'POST', body: fd });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error);
-    const notes = [];
-    if (j.rejected && j.rejected.length) notes.push('Could not read: ' + j.rejected.join(', ') + ' (Word and PowerPoint files are not supported yet; save them as PDF).');
-    if (j.skipped && j.skipped.length) notes.push('Not made (free limit): ' + j.skipped.join(', ') + '.');
-    if (j.imageError) notes.push(j.imageError);
-    st.textContent = 'Made ' + j.results.length + ' item(s)' + (j.attached.length ? ' from ' + j.attached.join(', ') : '') + '. ' + notes.join(' ');
-    out.innerHTML = j.results.map(x => '<div class="card"><h3>' + escapeHtml(x.label) + '</h3>' + renderMarkdown(x.result) + '</div>').join('')
-      + ((j.images && j.images.length) ? '<div class="card"><h3>Pictures</h3>' + j.images.map(x => '<img src="' + x.imageUrl + '" style="max-width:100%;border-radius:10px;margin:6px 0">').join('') + '</div>' : '');
-  } catch (err) {
-    st.textContent = err.message;
-  } finally {
-    btn.disabled = false;
-  }
+    const j = await postJSON(url, body);
+    window.open(j.downloadUrl, '_blank');
+  }catch(err){ notice($('startNote'), err.message, 'bad'); }
+  finally{ button.disabled=false; button.textContent=old; }
+}
+function needsContent(){ if(!currentText){ notice($('startNote'), 'Create something first, then download it.', 'warn'); return false; } return true; }
+$('pdfBtn').addEventListener('click', ()=>{ if(needsContent()) exportFile('/api/generate-pdf', {email:userEmail,title:currentTitle,content:currentText,images:currentImages.map(i=>i.imageUrl)}, $('pdfBtn')); });
+$('docxBtn').addEventListener('click', ()=>{ if(needsContent()) exportFile('/api/generate-docx', {email:userEmail,title:currentTitle,content:currentText}, $('docxBtn')); });
+$('xlsxBtn').addEventListener('click', ()=>{ if(needsContent()) exportFile('/api/generate-xlsx', {email:userEmail,title:currentTitle,content:currentText}, $('xlsxBtn')); });
+function parseSlides(text){
+  return String(text||'').match(/SLIDE\s+\d+[\s\S]*?(?=SLIDE\s+\d+|$)/gi)?.map(b=>({
+    title:(b.match(/Title:\s*(.+)/i)||[])[1]||'Slide',
+    bullets:(b.match(/Bullets:\s*([\s\S]*?)(Speaker notes:|Image prompt:|Activity:|$)/i)||[])[1]||'',
+    notes:(b.match(/Speaker notes:\s*([\s\S]*?)(Image prompt:|Activity:|$)/i)||[])[1]||'',
+    imagePrompt:(b.match(/Image prompt:\s*(.+)/i)||[])[1]||'',
+    activity:(b.match(/Activity:\s*(.+)/i)||[])[1]||''
+  })) || [];
+}
+function exportSlides(text, button, title){
+  if(!requireSignIn()) return;
+  const slides = parseSlides(text);
+  if(!slides.length){ notice($('startNote'), 'No slides were found in that outline.', 'warn'); return; }
+  exportFile('/api/generate-ppt', {email:userEmail, title:title||currentTitle||pick.topic||'Presentation', slides,
+    theme:pptThemeId, withImages:$('pptImages').checked?'1':'0'}, button);
+}
+$('pptBtn').addEventListener('click', ()=>{
+  if(!slidesText){ notice($('startNote'), 'Choose "PowerPoint outline" in step 6 and press Create first.', 'warn'); return; }
+  exportSlides(slidesText, $('pptBtn'));
 });
-$('videoBtn').addEventListener('click',async()=>{if(!userEmail)return alert('Sign in first.');const prompt=$('videoPrompt').value.trim();if(!prompt)return alert('Enter a video prompt.');$('videoBtn').disabled=true;$('videoStatus').classList.remove('hidden');$('videoResult').classList.add('hidden');$('videoStatus').textContent='Generating video…';try{const r=await fetch('/api/generate-video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:userEmail,prompt})});const j=await r.json();if(!r.ok)throw new Error(j.error);$('videoStatus').textContent=j.message;$('videoLink').href=j.videoUrl;$('videoResult').classList.remove('hidden')}catch(err){$('videoStatus').textContent=err.message}finally{$('videoBtn').disabled=false}});
-</script></body></html>
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button[data-ppt]'); if(!b) return;
+  exportSlides(copyStore[b.dataset.ppt], b);
+});
+async function loadPptThemes(){
+  try{
+    const r=await fetch('/api/ppt-themes'); const j=await r.json();
+    $('pptThemes').innerHTML = j.themes.map((t,i)=>'<button type="button" class="chip '+(i===0?'picked':'')+'" data-theme="'+t.id+'" title="Headings: '+esc(t.headFont)+' · Body: '+esc(t.bodyFont)+'">'+esc(t.name)+'</button>').join('');
+  }catch(_){ $('pptThemes').innerHTML='<span class="small" style="color:#94a3b8">Design list unavailable.</span>'; }
+}
+$('pptThemes').addEventListener('click', e=>{
+  const b=e.target.closest('button[data-theme]'); if(!b) return;
+  $('pptThemes').querySelectorAll('button').forEach(x=>x.classList.toggle('picked', x===b));
+  pptThemeId = b.dataset.theme;
+});
+let pptThemeId = 'modern';
+loadPptThemes();
+
+/* ---------- one prompt with files ---------- */
+$('smartBtn').addEventListener('click', async ()=>{
+  if(!requireSignIn()) return;
+  const prompt=$('smartPrompt').value.trim();
+  const files=Array.from($('smartFiles').files||[]);
+  if(!files.length && prompt.length<5){ $('smartPrompt').focus(); notice($('smartStatus'), 'Describe what you need, or attach a file.', 'warn'); return; }
+  const btn=$('smartBtn'), st=$('smartStatus'), out=$('smartOutput');
+  btn.disabled=true; st.classList.remove('hidden'); st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML='';
+  try{
+    const fd=new FormData();
+    fd.append('email',userEmail); fd.append('prompt',prompt);
+    fd.append('illustrations',$('smartIllus').checked?'1':'0');
+    const cf=curriculumFields(); fd.append('country',cf.country); fd.append('curriculum',cf.curriculum);
+    files.forEach(f=>fd.append('files',f));
+    const r=await fetch('/api/smart-generate',{method:'POST',body:fd});
+    let j={}; try{ j=await r.json(); }catch(_){}
+    if(!r.ok) throw new Error(j.error||'Could not create your materials.');
+    const notes=[];
+    if(j.rejected&&j.rejected.length) notes.push('Could not read: '+j.rejected.join(', ')+' (Word and PowerPoint files are not read yet; save them as PDF).');
+    if(j.skipped&&j.skipped.length) notes.push('Not made (free limit): '+j.skipped.join(', ')+'.');
+    if(j.imageError) notes.push(j.imageError);
+    st.textContent='Made '+j.results.length+' item(s)'+(j.attached&&j.attached.length?' from '+j.attached.join(', '):'')+'. '+notes.join(' ');
+    out.innerHTML = j.results.map((x,i)=>{ copyStore['p'+i]=x.result; const ex = x.type==='slides' ? '<button type="button" class="btn-export btn-small" data-ppt="p'+i+'">Export PowerPoint</button>' : ''; return outputCard('p'+i, x.label, renderMarkdown(x.result), true, ex); }).join('')
+      + ((j.images&&j.images.length) ? outputCard('pp','Pictures', picturesHtml(j.images), false) : '');
+    refreshAccount();
+  }catch(err){ st.textContent=err.message; }
+  finally{ btn.disabled=false; }
+});
+
+/* ---------- AI video: start a job, then poll until it is ready ---------- */
+// Resolves with the video URL. onTick receives a short status line while the video is made.
+function runVideo(prompt, onTick){
+  return new Promise(async (resolve, reject)=>{
+    let j;
+    try{ j = await postJSON('/api/generate-video', {email:userEmail, prompt}); }
+    catch(err){ return reject(err); }
+    onTick && onTick(j.message || 'Video generation started. This can take a few minutes.');
+    let tries = 0;
+    const timer = setInterval(async ()=>{
+      tries++;
+      if(tries > 150){ clearInterval(timer); return reject(new Error('This is taking longer than expected. Try again in a few minutes.')); }
+      try{
+        const r = await fetch('/api/video-status/'+encodeURIComponent(j.jobId)+'?email='+encodeURIComponent(userEmail));
+        let s={}; try{ s=await r.json(); }catch(_){}
+        if(!r.ok) throw new Error(s.error||'Video status could not be read.');
+        if(s.done){ clearInterval(timer); refreshAccount(); return resolve(s.videoUrl); }
+        onTick && onTick('Still making your video… ('+(tries*4)+' seconds so far)');
+      }catch(err){ clearInterval(timer); reject(err); }
+    }, 4000);
+  });
+}
+$('videoBtn').addEventListener('click', async ()=>{
+  if(!requireSignIn()) return;
+  const prompt=$('videoPrompt').value.trim();
+  if(prompt.length<10){ $('videoPrompt').focus(); setVideoStatus('Describe the video in at least a sentence.', 'warn'); return; }
+  const btn=$('videoBtn'); btn.disabled=true;
+  $('videoResult').classList.add('hidden'); $('videoProgress').classList.remove('hidden');
+  try{
+    const url = await runVideo(prompt, msg=>setVideoStatus(msg));
+    $('videoProgress').classList.add('hidden');
+    $('videoPlayer').src = url; $('videoLink').href = url;
+    $('videoResult').classList.remove('hidden');
+    setVideoStatus('Your video is ready.', 'ok');
+  }catch(err){
+    $('videoProgress').classList.add('hidden');
+    setVideoStatus(err.message, err.upgrade ? 'warn' : 'bad');
+  }finally{ btn.disabled=false; }
+});
+
+/* ---------- start-up ---------- */
+if(userEmail){ refreshAccount(); }
+renderAccount();
+})();
+</script>
+</body>
+</html>
