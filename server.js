@@ -120,6 +120,8 @@ setInterval(() => {
 // ---------- pages and health ----------
 app.get("/", (req, res) => res.sendFile(path.join(PUBLIC, "index.html")));
 app.get("/voice.html", (req, res) => res.sendFile(path.join(PUBLIC, "voice.html")));
+// Friendly aliases so /voice and /voice-tutor also open the voice tutor.
+app.get(["/voice", "/voice/", "/voice-tutor"], (req, res) => res.redirect(302, "/voice.html"));
 app.get("/chat.html", (req, res) => res.sendFile(path.join(PUBLIC, "chat.html")));
 app.get("/health", async (req, res) => {
   res.json({
@@ -1103,7 +1105,14 @@ setInterval(() => {
 
 // ---------- startup ----------
 app.use("/downloads", express.static(DOWNLOADS, { maxAge: "1h" }));
-app.use((req, res) => res.status(404).json({ error: "Not found." }));
+app.use((req, res) => {
+  // Browsers get a readable page with links; API calls keep getting JSON.
+  if (req.path.startsWith("/api/") || req.accepts(["html", "json"]) === "json") return res.status(404).json({ error: "Not found." });
+  res.status(404).type("html").send(`<!DOCTYPE html><meta charset="utf-8"><title>Page not found · Richard AI Studio</title>
+<body style="font-family:system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 20px;color:#0f172a">
+<h1>Page not found</h1><p>The address <code>${req.path.replace(/[<>&"]/g, "")}</code> does not exist.</p>
+<p><a href="/">Studio home</a> · <a href="/voice.html">Voice tutor</a> · <a href="/chat.html">AI chat</a></p></body>`);
+});
 
 const PORT = process.env.PORT || 10000;
 const server = app.listen(PORT, "0.0.0.0", () => {

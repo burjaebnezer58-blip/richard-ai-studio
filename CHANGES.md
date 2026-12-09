@@ -3,6 +3,8 @@
 ## Voice tutor fixed
 - `/voice.html` was returning 404: the page was saved as `public/voice` with no extension. It is now `public/voice.html`, self-contained (no missing stylesheet).
 - Browser voice no longer sends the current message twice to the AI.
+- `/voice`, `/voice/` and `/voice-tutor` now open the voice tutor. Unknown page addresses show a readable "Page not found" page with links to the studio, voice tutor and chat.
+- The voice tutor page has a "Before you start" note: sign-in, free browser voice, Premium live voice, daily limit for your plan.
 
 ## AI video: clear errors and more robust results
 - Video start and status errors now say what to do ("Veo needs a Gemini key with billing and access to the video model", "The video was blocked by the safety filter", "Gemini quota used up"). Raw details go to the server log.
