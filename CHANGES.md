@@ -1,3 +1,24 @@
+# Changes in this version (14.0.0)
+
+## Voice tutor fixed
+- `/voice.html` was returning 404: the page was saved as `public/voice` with no extension. It is now `public/voice.html`, self-contained (no missing stylesheet).
+- Browser voice no longer sends the current message twice to the AI.
+
+## AI video: clear errors and more robust results
+- Video start and status errors now say what to do ("Veo needs a Gemini key with billing and access to the video model", "The video was blocked by the safety filter", "Gemini quota used up"). Raw details go to the server log.
+- Handles Veo results that come back as file bytes as well as as a download link.
+- A single failed status check no longer ends the job; polling gives up after five failures in a row.
+- Make sure the video model is enabled for your key: set `VEO_MODEL` if Google renames it.
+
+## Eight new teaching aids
+- Unit plan (scheme of work), exit tickets, graphic organisers, bingo game with cards and calling list, word wall, spelling list and dictation, certificates of achievement, and printable board game.
+- Each one is in the outputs list and in the one-prompt router, so "make a bingo game and a word wall for Grade 3 animals" works.
+
+## Project tidy-up
+- Stale root-level copies of pages, hashed stylesheets and `.download` files moved to `archive/`. The server only serves `public/`, so nothing live changed.
+- `npm test` now checks the server and the smoke test. The old check pointed at a missing `catalog.js`.
+- New `scripts/smoke.mjs` starts the server with no keys and checks the pages, the health check, the video and voice routes and every generator.
+
 # Changes in this version (13.0.0)
 
 ## Five times the allowance; pictures and video in every create

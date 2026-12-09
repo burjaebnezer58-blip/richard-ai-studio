@@ -1,11 +1,12 @@
 {
   "name": "richard-ai-studio",
-  "version": "13.0.0",
+  "version": "14.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --check server.js && node --check lib/ai.js && node --check public/shared/catalog.js && node --check public/shared/text.js"
+    "test": "node --check server.js && node --check lib/ai.js && node --check public/shared/text.js && node scripts/smoke.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=20"

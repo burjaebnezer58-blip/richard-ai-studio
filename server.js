@@ -243,7 +243,15 @@ const generators={
 "parent-letter":d=>`Create a professional parent letter about Topic: ${d.topic} for Grade: ${d.grade}.`,
 "report":d=>`Create a professional end-of-term progress report template for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include learner detail fields, the key learning outcomes for this topic, a four-level performance scale with clear descriptors (Excellent, Good, Developing, Needs support), a subject comment bank of 10 comments, a targets section and a short parent summary. Keep the language professional and neutral.`,
 "remarks":d=>`Create 12 teacher report-card remarks for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Write one set of remarks for each of four levels: Excellent, Good, Developing and Needs improvement. Each remark is 1 to 2 sentences, specific to the topic, positive in tone, and ends with one next step for the learner. Use [Name] and [He/She] placeholders where needed.`,
-"design":d=>`Create a classroom display or poster design brief for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include the learning goal, a layout described section by section, a colour palette with hex codes suited to the age group, the exact short text to print, 2 to 3 picture ideas as VISUAL PROMPT: lines, and tips for making it interactive.`
+"design":d=>`Create a classroom display or poster design brief for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Include the learning goal, a layout described section by section, a colour palette with hex codes suited to the age group, the exact short text to print, 2 to 3 picture ideas as VISUAL PROMPT: lines, and tips for making it interactive.`,
+"unit-plan":d=>`Create a complete unit plan (scheme of work) for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Lesson length: ${d.duration}. Include: a unit overview, a big question, the learning outcomes, and a lesson-by-lesson table with the columns Lesson, Focus, Main activity, Resources and Assessment (6 to 10 rows). Then add key vocabulary, a formative and summative assessment plan, differentiation for English learners, students who need support, and extension learners, cross-curricular links, and a resources list.`,
+"exit-ticket":d=>`Create 5 exit tickets (quick end-of-lesson checks) for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Each exit ticket has 3 questions of increasing difficulty, an answer key, and a one-line "if most students get this wrong, re-teach by..." note. Start each ticket with Name and Date lines so it can be printed.`,
+"graphic-organiser":d=>`Create 3 printable graphic organisers for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Choose suitable formats such as a Venn diagram, KWL chart, T-chart, flow chart, cause-and-effect map or story map. Draw each one as a markdown table with clear row and column headings and leave the answer cells empty. Give a short instruction for students and a model answer for the teacher under each organiser.`,
+"bingo":d=>`Create a printable bingo game for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Give: 24 key words or short phrases with no repeats; a teacher calling list with the clue or definition for each word; and 6 different 5 by 5 bingo cards, each shown as a markdown table with a FREE space in the middle. Use only words from the list on the cards.`,
+"word-wall":d=>`Create a classroom word wall for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Give 15 key words in a markdown table with the columns Word, Meaning (kid-friendly), Part of speech, Example sentence, Memory tip and Visual. Under the table, write one VISUAL PROMPT: line for each word that teaches its meaning.`,
+"spelling-list":d=>`Create a spelling list and dictation for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Give 12 words, each with a syllable break and a dictation sentence, and a common spelling mistake to watch for. Then add a 5-sentence dictation passage, a 10-item practice activity (unscramble, missing letters or word search clues) and an answer key.`,
+"certificate":d=>`Create 6 printable certificates of achievement for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}. Each certificate has a title, a one-sentence citation that names the achievement, lines for [Student Name], [Teacher Name], [Date] and [School], and a short encouraging message. Use these awards: Excellent effort, Most improved, Creative thinker, Helpful teammate, Star learner and Problem solver. Keep the wording simple enough for the grade.`,
+"board-game":d=>`Create a printable board game for Subject: ${d.subject}; Topic: ${d.topic}; Grade: ${d.grade}; Language level: ${d.language}. Include the objective, number of players, materials, and rules. Give a 20-square track as a markdown table with the columns Square, Type and Prompt, where each prompt is a question, action or challenge on the topic, plus at least 3 special squares (Go back, Skip, Bonus). Add a question bank of 15 questions with answers, the winning condition, and one VISUAL PROMPT: line for the board design.`
 };
 
 
@@ -339,7 +347,15 @@ const ROUTE_TYPES = {
   "parent-letter": "a parent letter",
   "report": "a progress report template",
   "remarks": "report-card remarks",
-  "design": "a classroom display or poster design"
+  "design": "a classroom display or poster design",
+  "unit-plan": "a unit plan or scheme of work",
+  "exit-ticket": "exit tickets (quick end-of-lesson checks)",
+  "graphic-organiser": "graphic organisers",
+  "bingo": "a bingo game with cards and a calling list",
+  "word-wall": "a word wall of key vocabulary",
+  "spelling-list": "a spelling list and dictation",
+  "certificate": "certificates of achievement",
+  "board-game": "a printable board game"
 };
 const ROUTER_SYSTEM = `You read a teacher's request and decide which teaching materials they are asking for.
 Reply with JSON only, no preamble, no Markdown. Use this shape:
@@ -984,9 +1000,19 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
   }
 });
 
-// ---------- AI video (Premium, Gemini Veo) ----------
+// ---------- AI video (Gemini Veo) ----------
 // Veo takes minutes, so the browser starts a job and polls instead of holding one request open.
 const videoJobs = new Map();
+
+// Turns a Veo or network error into a plain message a teacher can act on. Raw details go to the server log only.
+function videoErrorMessage(e) {
+  const raw = String(e?.message || e || "");
+  if (/API_KEY_INVALID|API key not valid|\b401\b/i.test(raw)) return "The Gemini API key is not valid. Check GEMINI_API_KEY in the server settings.";
+  if (/RESOURCE_EXHAUSTED|quota|\b429\b/i.test(raw)) return "The video service is busy or the Gemini quota is used up. Try again in a little while.";
+  if (/PERMISSION_DENIED|billing|not enabled|not supported|\b403\b|\b404\b|NOT_FOUND/i.test(raw)) return "Video generation is not enabled for this Gemini key. Veo needs a Gemini API key with billing and access to the video model (VEO_MODEL).";
+  if (/fetch failed|ECONNRESET|ETIMEDOUT|network/i.test(raw)) return "The video service could not be reached. Try again.";
+  return "Video generation could not start. The server log has the details.";
+}
 
 app.post("/api/generate-video", async (req, res) => {
   try {
@@ -996,13 +1022,19 @@ app.post("/api/generate-video", async (req, res) => {
     if (user.videoUsage >= plans[user.plan].videoLimit) {
       return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
     }
-    if (!AI.gemini) return fail(res, 503, "Video generation needs GEMINI_API_KEY.");
+    if (!AI.gemini) return fail(res, 503, "Video generation needs GEMINI_API_KEY on the server.");
     const prompt = String(req.body.prompt || "").trim();
     if (prompt.length < 10) return fail(res, 400, "Enter a detailed video prompt.");
-    const op = await AI.gemini.models.generateVideos({ model: AI.MODELS.video, prompt: prompt.slice(0, 2000) });
+    let op;
+    try {
+      op = await AI.gemini.models.generateVideos({ model: AI.MODELS.video, prompt: prompt.slice(0, 2000) });
+    } catch (e) {
+      console.error("Veo start failed:", e);
+      return fail(res, 502, videoErrorMessage(e));
+    }
     user.videoUsage = (user.videoUsage || 0) + 1;
     const id = crypto.randomBytes(12).toString("hex");
-    videoJobs.set(id, { email, op, videoUrl: null, error: null, created: Date.now() });
+    videoJobs.set(id, { email, op, videoUrl: null, error: null, misses: 0, created: Date.now() });
     res.json({ jobId: id, message: "Video generation started. This can take a few minutes." });
   } catch (e) {
     console.error(e);
@@ -1011,26 +1043,55 @@ app.post("/api/generate-video", async (req, res) => {
 });
 
 app.get("/api/video-status/:id", async (req, res) => {
+  const job = videoJobs.get(req.params.id);
+  if (!job || job.email !== emailOf(req)) return fail(res, 404, "Video job not found. Start the video again.");
+  if (job.videoUrl) return res.json({ done: true, videoUrl: job.videoUrl });
+  if (job.error) return fail(res, 500, job.error);
   try {
-    const job = videoJobs.get(req.params.id);
-    if (!job || job.email !== emailOf(req)) return fail(res, 404, "Video job not found.");
-    if (job.videoUrl) return res.json({ done: true, videoUrl: job.videoUrl });
-    if (job.error) return fail(res, 500, job.error);
     job.op = await AI.gemini.operations.getVideosOperation({ operation: job.op });
-    if (!job.op.done) return res.json({ done: false });
-    const video = job.op.response?.generatedVideos?.[0];
-    if (!video?.video) { job.error = "Video generation did not return a video."; return fail(res, 500, job.error); }
+    job.misses = 0;
+  } catch (e) {
+    // A single failed check is usually a network blip, so keep polling. Give up after several in a row.
+    console.error("Veo status check failed:", e);
+    job.misses++;
+    if (job.misses >= 5) { job.error = videoErrorMessage(e); return fail(res, 502, job.error); }
+    return res.json({ done: false });
+  }
+  if (!job.op.done) return res.json({ done: false });
+
+  if (job.op.error) {
+    console.error("Veo operation error:", job.op.error);
+    job.error = "Video generation stopped before it finished. Try a shorter or simpler description.";
+    return fail(res, 500, job.error);
+  }
+  const resp = job.op.response || {};
+  const video = resp.generatedVideos?.[0];
+  if (!video) {
+    job.error = resp.raiMediaFilteredReasons?.length || resp.raiMediaFilteredCount
+      ? "The video was blocked by the safety filter. Describe a classroom-friendly scene without real people, violence or brand names."
+      : "Video generation finished without a video. Try a different description.";
+    return fail(res, 500, job.error);
+  }
+  try {
     const name = `video-${stamp()}.mp4`;
-    const uri = video.video?.uri;
-    if (!uri) { job.error = "The video file link is missing."; return fail(res, 500, job.error); }
-    const file = await fetch(uri, { headers: { "x-goog-api-key": process.env.GEMINI_API_KEY || "" } });
-    if (!file.ok) throw new Error(`Video download failed with status ${file.status}`);
-    fs.writeFileSync(path.join(DOWNLOADS, name), Buffer.from(await file.arrayBuffer()));
+    let bytes;
+    if (video.video?.videoBytes) {
+      bytes = Buffer.from(video.video.videoBytes, "base64");
+    } else if (video.video?.uri) {
+      const file = await fetch(video.video.uri, { headers: { "x-goog-api-key": process.env.GEMINI_API_KEY || "" } });
+      if (!file.ok) throw new Error(`Video download failed with status ${file.status}`);
+      bytes = Buffer.from(await file.arrayBuffer());
+    } else {
+      job.error = "The finished video had no file to download. Try again.";
+      return fail(res, 500, job.error);
+    }
+    fs.writeFileSync(path.join(DOWNLOADS, name), bytes);
     job.videoUrl = downloadUrl(name);
     res.json({ done: true, videoUrl: job.videoUrl });
   } catch (e) {
-    console.error(e);
-    fail(res, 500, "Video generation failed.");
+    console.error("Video download failed:", e);
+    job.error = "The video was made but could not be saved. Try again.";
+    fail(res, 500, job.error);
   }
 });
 
