@@ -782,6 +782,16 @@ const PPT_THEMES = {
   minimal:  { name: "Minimal",          headFont: "Century Gothic",    bodyFont: "Calibri Light", cover: "18181B", accent: "18181B", title: "18181B", text: "3F3F46", bg: "FFFFFF", tint: "F4F4F5" },
   playful:  { name: "Playful for kids", headFont: "Tahoma",            bodyFont: "Calibri",       cover: "7C3AED", accent: "EC4899", title: "5B21B6", text: "312E81", bg: "FAF5FF", tint: "EDE9FE" }
 };
+// Plain-language reason when image generation fails. Raw details go to the server log only.
+function pictureErrorMessage(e) {
+  const raw = String(e?.message || e || "");
+  if (/API_KEY_INVALID|API key not valid|\b401\b/i.test(raw)) return "Pictures were not added: the Gemini API key is not valid.";
+  if (/RESOURCE_EXHAUSTED|quota|\b429\b/i.test(raw)) return "Pictures were not added: the Gemini image quota is used up. Try again later.";
+  if (/PERMISSION_DENIED|billing|not enabled|not supported|\b403\b|\b404\b|NOT_FOUND/i.test(raw)) return "Pictures were not added: image generation is not enabled for this Gemini key (check billing and the IMAGE_MODEL setting).";
+  if (/fetch failed|ECONNRESET|ETIMEDOUT|network/i.test(raw)) return "Pictures were not added: the image service could not be reached. Try again.";
+  return "Pictures were not added: the image service returned no picture for these slides. Try again.";
+}
+
 app.get("/api/ppt-themes", (req, res) => res.json({
   themes: Object.entries(PPT_THEMES).map(([id, t]) => ({ id, name: t.name, headFont: t.headFont, bodyFont: t.bodyFont }))
 }));
@@ -795,12 +805,26 @@ app.post("/api/generate-ppt", async (req, res) => {
     const slides = (Array.isArray(req.body.slides) ? req.body.slides : []).slice(0, 25).map(s => ({ ...s }));
     if (!slides.length) return fail(res, 400, "No slides provided.");
 
-    // Pictures for up to 8 slides that have an Image prompt (Gemini only).
+    // Pictures for up to 8 slides (Gemini only). A slide without an Image prompt gets one built from its title and bullets.
+    // Every failure is recorded and reported back, so the teacher sees why a deck has no pictures.
     let pictures = 0;
-    if (withImages && AI.gemini) {
-      const targets = slides.map((s, i) => ({ i, p: String(s.imagePrompt || "").trim() })).filter(x => x.p.length > 12).slice(0, 8);
-      const made = await mapLimit(targets, 3, x => AI.generateImage(pictureRequest(x.p)));
+    let pictureNote = "";
+    if (withImages && !AI.gemini) {
+      pictureNote = "Pictures were not added: GEMINI_API_KEY is not set on the server.";
+    } else if (withImages) {
+      const targets = slides.map((s, i) => {
+        const bullets = String(s.bullets || "").replace(/\s+/g, " ").slice(0, 200);
+        const prompt = String(s.imagePrompt || "").trim() || `${s.title || "Classroom topic"}: ${bullets}`;
+        return { i, p: prompt.slice(0, 900) };
+      }).filter(x => x.p.length > 12).slice(0, 8);
+      const errors = [];
+      const made = await mapLimit(targets, 3, async x => {
+        try { return await AI.generateImage(pictureRequest(x.p)); }
+        catch (e) { console.error("Slide picture failed:", e); errors.push(e); return null; }
+      });
       targets.forEach((x, k) => { if (made[k]) { slides[x.i].imageData = made[k]; pictures++; } });
+      if (!pictures) pictureNote = errors.length ? pictureErrorMessage(errors[0]) : "No pictures were returned for the slides. Try again.";
+      else if (pictures < targets.length) pictureNote = `${pictures} of ${targets.length} slide pictures were made.`;
     }
 
     const pptx = new PptxGenJS();
@@ -851,7 +875,7 @@ app.post("/api/generate-ppt", async (req, res) => {
 
     const name = `${sanitizeName(title)}-${stamp()}.pptx`;
     await pptx.writeFile({ fileName: path.join(DOWNLOADS, name) });
-    res.json({ downloadUrl: downloadUrl(name), theme: T.name, pictures });
+    res.json({ downloadUrl: downloadUrl(name), theme: T.name, pictures, requested: withImages ? slides.length : 0, note: pictureNote });
   } catch (e) {
     console.error(e);
     fail(res, 500, "Could not create PowerPoint file.");

@@ -1,5 +1,10 @@
 # Changes in this version (14.0.0)
 
+## PowerPoint downloads and pictures fixed
+- Downloads start from a link in the page. Browsers were blocking the old pop-up after the file was made, so PowerPoint, PDF, Word and Excel files often did not open. A visible "Download file" link stays on the page too.
+- Pictures on slides no longer fail silently. If none are made, the page says why: GEMINI_API_KEY is missing, the key or quota is not valid, image generation is not enabled, or the service could not be reached.
+- Slides without an Image prompt get a picture prompt built from their title and bullets, so more slides get pictures.
+
 ## Voice tutor fixed
 - `/voice.html` was returning 404: the page was saved as `public/voice` with no extension. It is now `public/voice.html`, self-contained (no missing stylesheet).
 - Browser voice no longer sends the current message twice to the AI.
