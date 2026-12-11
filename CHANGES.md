@@ -1,5 +1,8 @@
 # Changes in this version (15.0.0)
 
+## Voice removed from every file
+- The old root-level copies of the studio and chat pages (which still linked to the voice tutor) moved to `archive/`. The server only serves `public/`, so the live site is unchanged.
+
 ## Materials library on this device
 - Every result has a "Save to library" button (class-card flow and one-prompt results).
 - The new My library section lists saved items with View, Copy text and Delete. Up to 100 items are kept.
