@@ -1,11 +1,11 @@
 # Richard AI Studio
 
-AI studio for teachers worldwide. Generators for lesson plans, DLPs, slides, worksheets, quizzes, flash cards, reports, ESL activities, games, ebooks, Excel plans and parent letters. Pictures, AI video and a voice tutor. Every national and international curriculum is selectable.
+AI studio for teachers worldwide. Generators for lesson plans, DLPs, slides, worksheets, quizzes, flash cards, reports, ESL activities, games, ebooks, Excel plans and parent letters. Pictures, AI video and subject rules for maths, chemistry, physics and biology. Every national and international curriculum is selectable.
 
 ## Plans
-- **Free:** 15 generations, 10 AI videos and 150 chat messages a month, and 20 voice messages a day. A Free account starts automatically the first time an email signs in.
+- **Free:** 15 generations, 10 AI videos and 150 chat messages a month. A Free account starts automatically the first time an email signs in.
 - **Pro:** $199 a year. Unlimited generations and pictures.
-- **Premium:** $499 a year. Everything in Pro, unlimited video and voice, and the live voice tutor.
+- **Premium:** $499 a year. Everything in Pro and unlimited AI video.
 
 ## Run locally
     npm install
@@ -15,7 +15,7 @@ AI studio for teachers worldwide. Generators for lesson plans, DLPs, slides, wor
 
 ## Keys that switch features on
 - **Text generators and chat:** GEMINI_API_KEY or ANTHROPIC_API_KEY.
-- **Pictures, slide pictures, AI video and live voice:** GEMINI_API_KEY (the Gemini image and Veo models must be enabled for the key). Veo video needs a paid Gemini API plan; set VEO_MODEL if the video model name changes.
+- **Pictures, slide pictures and AI video:** GEMINI_API_KEY (the Gemini image and Veo models must be enabled for the key). Veo video needs a paid Gemini API plan; set VEO_MODEL if the video model name changes.
 - **Upgrades:** STRIPE_SECRET_KEY, STRIPE_PRICE_PRO, STRIPE_PRICE_PREMIUM, STRIPE_WEBHOOK_SECRET and APP_URL. The Stripe webhook must point at /api/stripe-webhook.
 
 ## Teaching aids
@@ -23,7 +23,6 @@ Lesson plans, DLPs, slides, worksheets, quizzes, notes, flash cards, rubrics, te
 
 ## Pages
 - `/` studio: class-card flow, one-prompt box with file upload, AI video, plans and the curriculum catalogue.
-- `/voice.html` voice tutor: browser speech (free) and live voice (Premium).
 - `/chat.html` AI chat with file upload.
 
 ## Exports

@@ -1,3 +1,39 @@
+# Changes in this version (15.0.0)
+
+## Materials library on this device
+- Every result has a "Save to library" button (class-card flow and one-prompt results).
+- The new My library section lists saved items with View, Copy text and Delete. Up to 100 items are kept.
+- Saved items are stored in this browser (localStorage). They are not sent to the server and are not visible to anyone else. Clearing browser data or changing device removes them.
+- A database library (available on any device after sign-in) needs real accounts with passwords first. Accounts are currently just an email address, so a server library keyed by email would let anyone with that email read the materials.
+
+## Every resource type in the picker
+- Eight resource types the server already made were missing from the picker: unit plan, exit tickets, graphic organisers, bingo game, word wall, spelling list and dictation, certificates, and board game. They now appear as options in the class-card flow, alongside the original 21.
+- Plan copy now says 29 resource types.
+- `npm test` checks that the picker and the server list the same resource types, so they cannot drift apart again.
+
+## Make AI video from any lesson
+- Lesson plans, DLPs, slides, notes and unit plans now show a "Make AI video" button when they contain a VIDEO PROMPT line.
+- The button uses the existing video job, so it counts toward the monthly video allowance and shows progress until the MP4 is ready.
+- Works in the class-card flow and in the one-prompt box.
+
+## Tests and fixes
+- `scripts/smoke.mjs` added, so `npm test` runs checks that pass without any API keys.
+- Fixed the Pro plan wording that was left with a stray " ." after the voice text was removed.
+
+## Voice tutor removed
+- The voice tutor page, its links on the studio and error pages, and the `/voice`, `/voice/` and `/voice-tutor` addresses are gone.
+- `/api/voice-chat` (daily voice limits) and the live voice WebSocket (`/live`, Gemini Live) are removed.
+- Voice lines are gone from the Free, Pro and Premium plan lists. `LIVE_MODEL` is no longer used.
+
+## Subject rules for every generator
+- Maths: formulas and equations in standard notation, numbered worked steps with reasons, units, and a check of the answer.
+- Chemistry: correct formulas and balanced equations with state symbols, step-by-step mole and concentration calculations, and a safety note for practicals.
+- Physics: SI units with step-by-step calculations.
+- Biology: correct scientific names, definitions, every diagram label named, and processes as numbered stages.
+- General science: observations and fair tests, with labelled diagrams.
+- Every subject: VISUAL PROMPT lines for maps, timelines, diagrams and pictures.
+- Lesson plans, DLPs, slides, notes and unit plans end with a VIDEO PROMPT line for a 60-second animated teaching video on the topic.
+
 # Changes in this version (14.0.0)
 
 ## PowerPoint downloads and pictures fixed

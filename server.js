@@ -4,13 +4,11 @@ import fs from "fs";
 import crypto from "crypto";
 import multer from "multer";
 import { fileURLToPath } from "url";
-import { Modality } from "@google/genai";
 import Stripe from "stripe";
 import PptxGenJS from "pptxgenjs";
 import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
 import ExcelJS from "exceljs";
-import { WebSocketServer } from "ws";
 import * as AI from "./lib/ai.js";
 import { cleanGeneratedText, parseBlocks, parseSheets, sanitizeSheetName } from "./public/shared/text.js";
 
@@ -119,9 +117,6 @@ setInterval(() => {
 
 // ---------- pages and health ----------
 app.get("/", (req, res) => res.sendFile(path.join(PUBLIC, "index.html")));
-app.get("/voice.html", (req, res) => res.sendFile(path.join(PUBLIC, "voice.html")));
-// Friendly aliases so /voice and /voice-tutor also open the voice tutor.
-app.get(["/voice", "/voice/", "/voice-tutor"], (req, res) => res.redirect(302, "/voice.html"));
 app.get("/chat.html", (req, res) => res.sendFile(path.join(PUBLIC, "chat.html")));
 app.get("/health", async (req, res) => {
   res.json({
@@ -149,8 +144,7 @@ app.get("/api/plans", (req, res) => res.json({
         "15 generations per month, including pictures and illustrations",
         "10 AI videos per month",
         "150 AI chat messages per month",
-        "20 voice messages per day",
-        "All 22 outputs with the class-card flow",
+        "All 29 resource types with the class-card flow",
         "Pictures and illustrations added to lessons, slides and worksheets",
         "Download as PDF, Word, Excel and PowerPoint"
       ]
@@ -162,7 +156,6 @@ app.get("/api/plans", (req, res) => res.json({
         "Unlimited generations",
         "Unlimited pictures and flashcard illustrations",
         "AI chat with file uploads",
-        "100 voice messages per day",
         "PDF, Word, Excel and PowerPoint downloads",
         "Full curriculum catalogue (national and international)",
         "Ebooks and printable packs"
@@ -174,8 +167,6 @@ app.get("/api/plans", (req, res) => res.json({
       features: [
         "Everything in Pro",
         "Unlimited AI video generation",
-        "Unlimited voice chat",
-        "Live voice tutor (real-time speech)",
         "Priority support"
       ]
     }
@@ -272,10 +263,40 @@ Visual prompts must be directly and specifically related to the exact subject an
 
 Keep all written content accurate, useful and suitable for the specified grade.`;
 const CHAT_SYSTEM = "You are Richard AI Studio, a helpful AI teaching assistant for teachers. Answer clearly and helpfully. You can discuss lesson planning, classroom management, assessments, ESL activities, games, subjects, and educational resources. When a file is provided, analyze it accurately and answer questions about it. Do not invent facts that are not supported by an uploaded file.";
-const VOICE_SYSTEM = "You are Richard AI Studio's friendly voice tutor for teachers. Give clear, short, spoken-style answers about lesson planning, ESL activities, games, assessments, and classroom ideas. Offer to generate full materials in the Generators page when helpful.";
 
-function curriculumContext(d) {
-  return `\n\nGLOBAL CURRICULUM CONTEXT\nCountry/Region: ${d.country || "Not specified"}\nCurriculum/Board: ${d.curriculum || "Not specified"}\nGrade/Level: ${d.grade || "Not specified"}\nSubject: ${d.subject || "Not specified"}\nAcademic year: ${d.academicYear || "Not specified"}\nUse only learning outcomes and syllabus details that can be supported. Do not invent official standards, codes, page numbers or curriculum requirements. If exact syllabus alignment cannot be verified from the supplied details, label it as a suggested alignment and ask the teacher to confirm against the official syllabus.\n\nOUTPUT QUALITY RULES\nWrite polished, complete, teacher-ready content. Use meaningful headings and readable numbered sections. Do not output raw Markdown heading markers (#, ##, ###), bold markers (**), code fences, HTML tags, or decorative symbols. Use plain-text headings on their own lines. Avoid repeating headings or adding irrelevant dates/timestamps. Keep content practical, specific and age-appropriate.`;
+// Outputs that get a teaching-video prompt (a VIDEO PROMPT: line the teacher can turn into an AI video).
+const VIDEO_OUTPUTS = new Set(["lesson-plan", "dlp", "slides", "notes", "unit-plan"]);
+
+// Subject rules added to every generator prompt: correct formulas and notation for maths, chemistry and physics,
+// labelled diagrams for biology, and a teaching-video prompt for the main lesson outputs.
+function subjectRules(d, type) {
+  const subject = String(d.subject || "").toLowerCase();
+  const s = subject || String(d.topic || "").toLowerCase();
+  const rules = [];
+  if (/math|algebra|geometr|trigonom|calculus|arithmetic|statistic|fraction|decimal|measure|number/.test(s)) rules.push(
+    "MATHEMATICS: write every formula, equation and expression in standard notation on its own line (for example Area = length x width, or 3x + 5 = 20). Show each worked example as numbered steps with the reason for each step, state units, and finish with a check of the answer. Use VISUAL PROMPT: lines for number lines, place-value charts, shapes, graphs and bar models, with the exact numbers to show."
+  );
+  if (/chem/.test(s)) rules.push(
+    "CHEMISTRY: write chemical formulas and balanced equations correctly (for example 2H2 + O2 -> 2H2O), add state symbols (s), (l), (g) or (aq) where useful, and show mole and concentration calculations step by step. Give a safety note for any practical. Use VISUAL PROMPT: lines for apparatus set-ups, particle diagrams, bonding and periodic table trends."
+  );
+  if (/physic|force|motion|electric|circuit|magnet|energy|wave/.test(s)) rules.push(
+    "PHYSICS: write formulas with SI units (for example v = d / t), show each calculation step by step with its units, and use VISUAL PROMPT: lines for force diagrams, circuit diagrams, ray diagrams and graphs."
+  );
+  if (/biolog|cell|plant|animal|human body|ecolog|anatomy|genetic|life science/.test(s)) rules.push(
+    "BIOLOGY: use correct scientific names and terms, each with a short definition. Name every label on a diagram (for example a plant cell: cell wall, nucleus, chloroplast, vacuole). Show life cycles and processes as numbered stages. Use one VISUAL PROMPT: line for each diagram, listing the labels to draw."
+  );
+  if (/science/.test(s) && !/chem|physic|biolog/.test(s)) rules.push(
+    "SCIENCE: explain each idea with an observation or fair test, define key terms, and use VISUAL PROMPT: lines for labelled diagrams and experiment set-ups."
+  );
+  rules.push("EVERY SUBJECT: use VISUAL PROMPT: lines for maps, timelines, diagrams or pictures that teach the topic directly, and keep examples accurate for the stated grade.");
+  if (VIDEO_OUTPUTS.has(type)) rules.push(
+    "TEACHING VIDEO: finish with one VIDEO PROMPT: line describing a 60-second animated teaching video for this exact topic. Describe the scenes in order, the diagrams or formulas to animate, and a one or two sentence narration. Keep it accurate and age-appropriate."
+  );
+  return "\n\nSUBJECT RULES\n" + rules.join("\n");
+}
+
+function curriculumContext(d, type = d.type) {
+  return `\n\nGLOBAL CURRICULUM CONTEXT\nCountry/Region: ${d.country || "Not specified"}\nCurriculum/Board: ${d.curriculum || "Not specified"}\nGrade/Level: ${d.grade || "Not specified"}\nSubject: ${d.subject || "Not specified"}\nAcademic year: ${d.academicYear || "Not specified"}\nUse only learning outcomes and syllabus details that can be supported. Do not invent official standards, codes, page numbers or curriculum requirements. If exact syllabus alignment cannot be verified from the supplied details, label it as a suggested alignment and ask the teacher to confirm against the official syllabus.\n\nOUTPUT QUALITY RULES\nWrite polished, complete, teacher-ready content. Use meaningful headings and readable numbered sections. Do not output raw Markdown heading markers (#, ##, ###), bold markers (**), code fences, HTML tags, or decorative symbols. Use plain-text headings on their own lines. Avoid repeating headings or adding irrelevant dates/timestamps. Keep content practical, specific and age-appropriate.` + subjectRules(d, type);
 }
 
 // Picture ideas written by the AI in the generated text (VISUAL PROMPT: or Image prompt: lines).
@@ -314,7 +335,7 @@ app.post("/api/generate", async (req, res) => {
     const provider = AI.resolveProvider(req.body.provider);
     if (!provider) return fail(res, 503, "No AI provider is configured. Add GEMINI_API_KEY or ANTHROPIC_API_KEY.");
 
-    const prompt = `${generator(req.body)}${curriculumContext(req.body)}`;
+    const prompt = `${generator(req.body)}${curriculumContext(req.body, req.body.type)}`;
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
@@ -460,7 +481,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       const raw = await AI.generateText({
         provider,
         system: GEN_SYSTEM,
-        messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d)}`, files: attachments }],
+        messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
         maxTokens: 8192
       });
       if (user.plan === "free") user.usage++;
@@ -539,7 +560,7 @@ app.post("/api/suggest-topics", async (req, res) => {
   }
 });
 
-// ---------- chat and voice ----------
+// ---------- chat ----------
 function buildMessages(history, message, files) {
   const past = (Array.isArray(history) ? history : []).slice(-12).map(h => ({
   role: h.role === "assistant" || h.role === "ai" ? "assistant" : "user",
@@ -633,37 +654,6 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
 });
 
    
-
-const voiceLimits = { free: 20, pro: 100, premium: Infinity };
-const voiceUsage = new Map();
-function voiceAllowed(user) {
-  const key = `${user.email}:${new Date().toISOString().slice(0, 10)}`;
-  const used = voiceUsage.get(key) || 0;
-  if (used >= (voiceLimits[user.plan] ?? 5)) return false;
-  voiceUsage.set(key, used + 1);
-  return true;
-}
-
-app.post("/api/voice-chat", async (req, res) => {
-  try {
-    const email = emailOf(req);
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const message = String(req.body.message || "").slice(0, 2000).trim();
-    if (!message) return fail(res, 400, "No message received.");
-    const user = getUser(email);
-    if (!voiceAllowed(user)) return fail(res, 402, "Daily voice chat limit reached. Please upgrade.", { upgrade: true });
-    const provider = AI.resolveProvider(req.body.provider);
-    if (!provider) return fail(res, 503, "No AI provider is configured.");
-    let history = req.body.history;
-    if (typeof history === "string") { try { history = JSON.parse(history); } catch { history = []; } }
-    const messages = buildMessages(history, message, []).map(m => ({ ...m, text: String(m.text).slice(0, 2000) }));
-    const reply = await AI.generateText({ provider, system: VOICE_SYSTEM, messages, maxTokens: 1024 });
-    res.json({ reply: reply || "Please try again.", provider });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Voice chat failed. Please try again.");
-  }
-});
 
 // ---------- file exports ----------
 const sanitizeName = s => String(s || "resource").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "resource";
@@ -1135,7 +1125,7 @@ app.use((req, res) => {
   res.status(404).type("html").send(`<!DOCTYPE html><meta charset="utf-8"><title>Page not found · Richard AI Studio</title>
 <body style="font-family:system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 20px;color:#0f172a">
 <h1>Page not found</h1><p>The address <code>${req.path.replace(/[<>&"]/g, "")}</code> does not exist.</p>
-<p><a href="/">Studio home</a> · <a href="/voice.html">Voice tutor</a> · <a href="/chat.html">AI chat</a></p></body>`);
+<p><a href="/">Studio home</a> · <a href="/chat.html">AI chat</a></p></body>`);
 });
 
 const PORT = process.env.PORT || 10000;
@@ -1144,44 +1134,3 @@ const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`Richard AI Studio running on port ${PORT}. Default AI provider: ${status.default || "none configured"}`);
 });
 
-// Live voice tutor (Gemini Live) over WebSocket for Premium users.
-const wss = new WebSocketServer({ server, path: "/live" });
-wss.on("connection", ws => {
-  let session = null;
-  const send = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
-  ws.on("message", async raw => {
-    let msg;
-    try { msg = JSON.parse(raw.toString()); } catch { return; }
-    try {
-      if (msg.type === "start") {
-        const email = String(msg.email || "").toLowerCase().trim();
-        const user = getUser(email);
-        if (!validEmail(email) || user.plan !== "premium") { send({ type: "error", error: "Live voice chat requires Premium.", upgrade: true }); return ws.close(); }
-        if (!AI.gemini) { send({ type: "error", error: "Live voice needs GEMINI_API_KEY." }); return ws.close(); }
-        session = await AI.gemini.live.connect({
-          model: AI.MODELS.live,
-          config: { responseModalities: [Modality.AUDIO], systemInstruction: VOICE_SYSTEM },
-          callbacks: {
-            onopen: () => send({ type: "ready" }),
-            onmessage: m => {
-              const sc = m.serverContent;
-              if (sc?.interrupted) send({ type: "interrupted" });
-              for (const p of sc?.modelTurn?.parts || []) if (p.inlineData?.data) send({ type: "audio", data: p.inlineData.data });
-              if (sc?.turnComplete) send({ type: "turnComplete" });
-            },
-            onerror: e => send({ type: "error", error: e.message || "Live session error." }),
-            onclose: () => send({ type: "closed" })
-          }
-        });
-      } else if (msg.type === "audio" && session) {
-        session.sendRealtimeInput({ audio: { data: msg.data, mimeType: "audio/pcm;rate=16000" } });
-      } else if (msg.type === "text" && session) {
-        session.sendRealtimeInput({ text: String(msg.text || "").slice(0, 2000) });
-      }
-    } catch (e) {
-      console.error(e);
-      send({ type: "error", error: "Could not start live voice session." });
-    }
-  });
-  ws.on("close", () => { try { session?.close(); } catch {} });
-});
