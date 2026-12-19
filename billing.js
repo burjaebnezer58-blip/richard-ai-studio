@@ -1,4 +1,4 @@
-const Stripe = require("stripe");
+import Stripe from "stripe";
 // Stripe is created only when the key exists, so the app still starts
 // before billing is configured.
 let stripeClient = null;
