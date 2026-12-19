@@ -9,13 +9,6 @@ import PptxGenJS from "pptxgenjs";
 import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
 import ExcelJS from "exceljs";
-import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
-import { sendMail } from "./lib/mail.js";
-import { mailConfigured } from "./lib/mail.js";
-import { classStudentIds, validateQuiz, markQuiz, assignmentQuiz, classReport, teacherMessages, studentMessages, postMessage, messageOwner, deleteMessage, createClass, listClasses, ownedClass, deleteClass, classDetail, createAssignment, assignmentOwner, deleteAssignment, assignmentSubmissions, joinClass, studentByToken, studentAssignments, submitAnswer, studentCanSee } from "./lib/classes.js";
-import { requireDatabase, setPasswordHash, saveActionToken, consumeActionToken, markEmailVerified, deleteAllSessions, initStore, findAccount, createAccount, updateAccount, findAccountByStripeCustomer, createSession, findSessionEmail, deleteSession, listLibrary, countLibrary, addLibraryItem, deleteLibraryItem, LIB_MAX } from "./lib/store.js";
-import { hashPassword, verifyPassword, newToken, hashToken } from "./lib/auth.js";
 import * as AI from "./lib/ai.js";
 import { cleanGeneratedText, parseBlocks, parseSheets, sanitizeSheetName } from "./public/shared/text.js";
 
@@ -26,14 +19,14 @@ const UPLOADS = path.join(__dirname, "uploads");
 [DOWNLOADS, UPLOADS].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
 const app = express();
-app.set("trust proxy", 1);
-app.use(helmet({ contentSecurityPolicy: false }));
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 const upload = multer({ dest: UPLOADS, limits: { fileSize: 20 * 1024 * 1024, files: 5 } });
 
 // Stripe needs the raw body, so this route is registered before express.json().
+// Stripe customer id -> email, filled at checkout so later subscription events can find the user.
+const stripeCustomers = new Map();
 const planForPrice = priceId => (priceId && priceId === process.env.STRIPE_PRICE_PREMIUM ? "premium" : "pro");
-app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
+app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req, res) => {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(503).json({ error: "Billing is not configured." });
   let event;
   try {
@@ -47,22 +40,19 @@ app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async
       const s = event.data.object;
       const email = String(s.customer_details?.email || s.customer_email || s.metadata?.email || "").toLowerCase();
       if (email) {
-        const u = await loadUser(email);
-        if (u) {
-          u.plan = s.metadata?.plan === "premium" ? "premium" : "pro";
-          u.usage = 0;
-          u.stripeCustomer = s.customer || null;
-          u.stripeSubscription = s.subscription || null;
-          await updateAccount(u);
-        }
+        if (s.customer) stripeCustomers.set(s.customer, email);
+        const u = getUser(email);
+        u.plan = s.metadata?.plan === "premium" ? "premium" : "pro";
+        u.usage = 0;
+        u.stripeCustomer = s.customer || null;
       }
     } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
       const sub = event.data.object;
-      const u = await findAccountByStripeCustomer(sub.customer);
-      if (u) {
+      const email = stripeCustomers.get(sub.customer);
+      if (email) {
+        const u = getUser(email);
         const active = event.type !== "customer.subscription.deleted" && ["active", "trialing"].includes(sub.status);
         u.plan = active ? planForPrice(sub.items?.data?.[0]?.price?.id) : "free";
-        await updateAccount(u);
       }
     }
     res.json({ received: true });
@@ -80,56 +70,39 @@ app.use(express.static(PUBLIC, {
   setHeaders: res => res.setHeader("Cache-Control", "no-cache")
 }));
 
-// ---------- users, plans and usage (stored in the database) ----------
+// ---------- users, plans and usage (in memory; resets on restart) ----------
 const plans = {
-  free: { monthlyLimit: 15, chatLimit: 150, videoLimit: 0 },
-  pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Number(process.env.PRO_VIDEO_LIMIT || 10) },
+  free: { monthlyLimit: 15, chatLimit: 150, videoLimit: 10 },
+  pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity },
   premium: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity }
 };
+const users = new Map();
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
-// Loads an account and resets its monthly counters when a new month has started.
-async function loadUser(email) {
-  const u = await findAccount(email);
-  if (!u) return null;
+function getUser(email) {
+  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, videoUsage: 0, period: currentPeriod() });
+  const u = users.get(email);
   if (u.period !== currentPeriod()) {
-    u.period = currentPeriod();
-    u.usage = 0;
-    u.chatUsage = 0;
-    u.videoUsage = 0;
-    await updateAccount(u);
-  }
+  u.period = currentPeriod();
+  u.usage = 0;
+  u.chatUsage = 0;
+  u.videoUsage = 0;
+}
   return u;
 }
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
-const VERIFY_MSG = "Confirm your email address first. We sent a link when you created your account; use Resend if you cannot find it.";
-// Costly AI routes need a confirmed email, but only once email sending is set up. Otherwise nobody could ever confirm.
-const needsVerified = u => mailConfigured() && !u.emailVerified;
+const emailOf = req => String(req.body?.email || req.query?.email || "").toLowerCase().trim();
 const validEmail = e => e.includes("@") && e.length <= 254;
-// The signed-in email comes only from the session token, never from the request body.
-async function sessionEmail(req) {
-  const m = String(req.headers.authorization || "").match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
-  if (!m) return "";
-  return (await findSessionEmail(hashToken(m[1]))) || "";
-}
 const publicUser = u => ({
   email: u.email,
-  name: u.name || "",
   plan: u.plan,
   usage: u.usage,
   limit: plans[u.plan].monthlyLimit,
   chatUsage: u.chatUsage,
   chatLimit: plans[u.plan].chatLimit,
   videoUsage: u.videoUsage || 0,
-  videoLimit: plans[u.plan].videoLimit,
-  emailVerified: !!u.emailVerified,
-  verificationRequired: mailConfigured()
+  videoLimit: plans[u.plan].videoLimit
 });
 const fail = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
-
-// Rate limits: stop password guessing and API abuse.
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Wait a few minutes and try again." } });
-const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: "Too many requests. Slow down and try again shortly." } });
-app.use("/api/", apiLimiter);
 
 // Remove generated downloads and uploads older than two hours so the free host disk never fills up.
 setInterval(() => {
@@ -156,343 +129,11 @@ app.get("/health", async (req, res) => {
 
 app.get("/api/providers", (req, res) => res.json(AI.providerStatus()));
 
-app.post("/api/register", authLimiter, async (req, res) => {
-  try {
-    const email = String(req.body?.email || "").toLowerCase().trim();
-    const password = String(req.body?.password || "");
-    const name = String(req.body?.name || "").trim().slice(0, 80);
-    if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
-    if (password.length < 8 || password.length > 200) return fail(res, 400, "Use a password of 8 to 200 characters.");
-    if (await findAccount(email)) return fail(res, 409, "An account with this email already exists. Sign in instead.");
-    const acc = await createAccount({ email, name, passwordHash: hashPassword(password), period: currentPeriod() });
-    const token = newToken();
-    await createSession(hashToken(token), email);
-    // Confirmation email. The account works straight away; confirming only marks the address as checked.
-    try {
-      const confirmToken = newToken();
-      await saveActionToken("verify", hashToken(confirmToken), email, 24 * 60);
-      const link = `${process.env.APP_URL || "http://localhost:10000"}/?verify=${confirmToken}`;
-      await sendMail({ to: email, subject: "Confirm your email for Richard AI Studio", text: `Thank you for creating an account.\n\nConfirm your email address by opening this link within 24 hours:\n${link}\n\nIf you did not create this account, you can ignore this email.` });
-    } catch (mailErr) { console.error("Confirmation email failed:", mailErr.message); }
-    res.status(201).json({ token, user: publicUser(acc) });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not create the account. Please try again.");
-  }
-});
-
-app.post("/api/login", authLimiter, async (req, res) => {
-  try {
-    const email = String(req.body?.email || "").toLowerCase().trim();
-    const password = String(req.body?.password || "");
-    const acc = validEmail(email) ? await findAccount(email) : null;
-    // Same message whether the email or the password is wrong, so attackers cannot tell which accounts exist.
-    if (!acc || !verifyPassword(password, acc.passwordHash)) return fail(res, 401, "Email or password is not correct.");
-    const token = newToken();
-    await createSession(hashToken(token), email);
-    const fresh = await loadUser(email);
-    res.json({ token, user: publicUser(fresh) });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not sign in. Please try again.");
-  }
-});
-
-app.post("/api/logout", async (req, res) => {
-  const m = String(req.headers.authorization || "").match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
-  if (m) await deleteSession(hashToken(m[1]));
-  res.json({ ok: true });
-});
-
-app.get("/api/me", async (req, res) => {
-  try {
-    const email = await sessionEmail(req);
-    const user = email ? await loadUser(email) : null;
-    if (!user) return fail(res, 401, "Sign in first.");
-    res.json({ user: publicUser(user) });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not load your account.");
-  }
-});
-
-// ---------- saved materials (server library) ----------
-app.get("/api/library", async (req, res) => {
-  try {
-    const email = await sessionEmail(req);
-    if (!email) return fail(res, 401, "Sign in first.");
-    const items = await listLibrary(email);
-    res.json({ items: items.map(i => ({ id: i.id, title: i.title, kind: i.kind, body: i.body, created: i.created_at })), limit: LIB_MAX });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not load your saved materials.");
-  }
-});
-
-app.post("/api/library", async (req, res) => {
-  try {
-    const email = await sessionEmail(req);
-    if (!email) return fail(res, 401, "Sign in first.");
-    const title = String(req.body?.title || "Saved material").trim().slice(0, 200) || "Saved material";
-    const kind = String(req.body?.kind || "Material").trim().slice(0, 60) || "Material";
-    const body = String(req.body?.body || "");
-    if (!body.trim()) return fail(res, 400, "Nothing to save.");
-    if (body.length > 200000) return fail(res, 413, "This material is too long to save.");
-    if ((await countLibrary(email)) >= LIB_MAX) return fail(res, 409, `Your library is full (${LIB_MAX} items). Delete some items first.`);
-    const item = await addLibraryItem(email, { title, kind, body });
-    res.status(201).json({ item: { id: item.id, title: item.title, kind: item.kind, created: item.created_at } });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not save this material.");
-  }
-});
-
-app.delete("/api/library/:id", async (req, res) => {
-  try {
-    const email = await sessionEmail(req);
-    if (!email) return fail(res, 401, "Sign in first.");
-    const ok = await deleteLibraryItem(email, String(req.params.id));
-    if (!ok) return fail(res, 404, "Item not found.");
-    res.json({ ok: true });
-  } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not delete this material.");
-  }
-});
-
-// ---------- password reset and email confirmation ----------
-app.post("/api/password/forgot", authLimiter, async (req, res) => {
+app.post("/api/auth", (req, res) => {
   const email = String(req.body?.email || "").toLowerCase().trim();
-  const generic = { ok: true, message: "If an account exists for this email, a reset link has been sent. Check your inbox and spam folder." };
-  try {
-    requireDatabase();
-    if (validEmail(email) && await findAccount(email)) {
-      const token = newToken();
-      await saveActionToken("reset", hashToken(token), email, 60);
-      const link = `${process.env.APP_URL || "http://localhost:10000"}/?reset=${token}`;
-      await sendMail({ to: email, subject: "Reset your Richard AI Studio password", text: `Open this link to choose a new password. It works for one hour:\n${link}\n\nIf you did not ask for this, ignore this email. Your password will not change.` });
-    }
-    res.json(generic); // same answer whether or not the account exists
-  } catch (e) {
-    console.error(e);
-    fail(res, e.status || 500, e.status ? e.message : "Could not send the reset email. Please try again later.");
-  }
+  if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
+  res.json({ user: publicUser(getUser(email)) });
 });
-
-app.post("/api/password/reset", authLimiter, async (req, res) => {
-  try {
-    requireDatabase();
-    const token = String(req.body?.token || "");
-    const password = String(req.body?.password || "");
-    if (password.length < 8 || password.length > 200) return fail(res, 400, "Use a password of 8 to 200 characters.");
-    const email = token ? await consumeActionToken("reset", hashToken(token)) : null;
-    if (!email) return fail(res, 400, "This reset link is not valid or has expired. Request a new one.");
-    await setPasswordHash(email, hashPassword(password));
-    await deleteAllSessions(email); // signing out every device after a reset
-    res.json({ ok: true, message: "Your password has been changed. Please sign in." });
-  } catch (e) {
-    console.error(e);
-    fail(res, e.status || 500, e.status ? e.message : "Could not reset the password.");
-  }
-});
-
-app.post("/api/email/resend", authLimiter, async (req, res) => {
-  try {
-    requireDatabase();
-    const email = await sessionEmail(req);
-    if (!email) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (!user) return fail(res, 401, "Sign in first.");
-    if (user.emailVerified) return res.json({ ok: true, message: "Your email address is already confirmed." });
-    const token = newToken();
-    await saveActionToken("verify", hashToken(token), email, 24 * 60);
-    const link = `${process.env.APP_URL || "http://localhost:10000"}/?verify=${token}`;
-    const sent = await sendMail({ to: email, subject: "Confirm your email for Richard AI Studio", text: `Confirm your email address by opening this link within 24 hours:\n${link}` });
-    res.json({ ok: true, message: sent.sent ? "A new confirmation link has been sent." : "Email sending is not set up on this server yet." });
-  } catch (e) {
-    console.error(e);
-    fail(res, e.status || 500, e.status ? e.message : "Could not send the confirmation email.");
-  }
-});
-
-app.post("/api/email/verify", async (req, res) => {
-  try {
-    requireDatabase();
-    const token = String(req.body?.token || "");
-    const email = token ? await consumeActionToken("verify", hashToken(token)) : null;
-    if (!email) return fail(res, 400, "This confirmation link is not valid or has expired.");
-    await markEmailVerified(email);
-    res.json({ ok: true, message: "Your email address is confirmed. Thank you." });
-  } catch (e) {
-    console.error(e);
-    fail(res, e.status || 500, e.status ? e.message : "Could not confirm the email.");
-  }
-});
-
-// ---------- classes (teacher) ----------
-// Errors from the database layer (e.g. no DATABASE_URL) carry a status code.
-const dbRoute = handler => async (req, res) => {
-  try { await handler(req, res); }
-  catch (e) {
-    if (e.status) return fail(res, e.status, e.message);
-    console.error(e);
-    fail(res, 500, "Something went wrong. Please try again.");
-  }
-};
-async function teacherEmail(req) {
-  const email = await sessionEmail(req);
-  if (!email) { const e = new Error("Sign in first."); e.status = 401; throw e; }
-  return email;
-}
-app.get("/api/classes", dbRoute(async (req, res) => {
-  res.json({ classes: await listClasses(await teacherEmail(req)) });
-}));
-app.post("/api/classes", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const name = String(req.body?.name || "").trim().slice(0, 80);
-  if (!name) return fail(res, 400, "Give the class a name.");
-  const c = await createClass(email, name);
-  res.status(201).json({ class: c });
-}));
-app.get("/api/classes/:id", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const c = await ownedClass(email, req.params.id);
-  if (!c) return fail(res, 404, "Class not found.");
-  res.json({ class: c, ...(await classDetail(c.id)) });
-}));
-app.delete("/api/classes/:id", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  if (!(await deleteClass(email, req.params.id))) return fail(res, 404, "Class not found.");
-  res.json({ ok: true });
-}));
-app.post("/api/classes/:id/assignments", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const c = await ownedClass(email, req.params.id);
-  if (!c) return fail(res, 404, "Class not found.");
-  const title = String(req.body?.title || "").trim().slice(0, 200);
-  const body = String(req.body?.body || "");
-  if (!title) return fail(res, 400, "Give the assignment a title.");
-  const quiz = Array.isArray(req.body?.quiz) ? req.body.quiz : null;
-  if (quiz) { const bad = validateQuiz(quiz); if (bad) return fail(res, 400, bad); }
-  if (!quiz && !body.trim()) return fail(res, 400, "Add the worksheet or quiz text.");
-  if (body.length > 100000) return fail(res, 413, "This assignment is too long.");
-  const due = req.body?.dueDate ? new Date(req.body.dueDate) : null;
-  const a = await createAssignment(c.id, { title, body, dueAt: due && !isNaN(due) ? due : null, quiz });
-  res.status(201).json({ assignment: a });
-}));
-app.get("/api/assignments/:id/submissions", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const a = await assignmentOwner(req.params.id);
-  if (!a || a.teacher_email !== email) return fail(res, 404, "Assignment not found.");
-  res.json({ submissions: await assignmentSubmissions(a.id), quiz: await assignmentQuiz(a.id) });
-}));
-app.delete("/api/assignments/:id", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const a = await assignmentOwner(req.params.id);
-  if (!a || a.teacher_email !== email) return fail(res, 404, "Assignment not found.");
-  await deleteAssignment(a.id);
-  res.json({ ok: true });
-}));
-
-// ---------- reports and messages (teacher) ----------
-app.get("/api/classes/:id/report", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const c = await ownedClass(email, req.params.id);
-  if (!c) return fail(res, 404, "Class not found.");
-  res.json({ class: c, ...(await classReport(c.id)) });
-}));
-app.get("/api/classes/:id/messages", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const c = await ownedClass(email, req.params.id);
-  if (!c) return fail(res, 404, "Class not found.");
-  res.json({ messages: await teacherMessages(c.id) });
-}));
-app.post("/api/classes/:id/messages", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const c = await ownedClass(email, req.params.id);
-  if (!c) return fail(res, 404, "Class not found.");
-  const body = String(req.body?.body || "").trim();
-  if (!body) return fail(res, 400, "Write a message first.");
-  if (body.length > 2000) return fail(res, 400, "Keep messages under 2000 characters.");
-  const to = req.body?.toStudentId ? String(req.body.toStudentId) : null;
-  if (to) {
-    const ids = await classStudentIds(c.id);
-    if (!ids.has(to)) return fail(res, 400, "That student is not in this class.");
-  }
-  const m = await postMessage({ classId: c.id, fromRole: "teacher", toStudentId: to, senderName: "Teacher", body });
-  res.status(201).json({ message: m });
-}));
-app.delete("/api/messages/:id", dbRoute(async (req, res) => {
-  const email = await teacherEmail(req);
-  const m = await messageOwner(req.params.id);
-  if (!m || m.teacher_email !== email) return fail(res, 404, "Message not found.");
-  await deleteMessage(m.id);
-  res.json({ ok: true });
-}));
-
-// ---------- students ----------
-// Students sign in with a class code and a display name only. No email or password is needed for students.
-const studentToken = req => {
-  const t = String(req.headers["x-student-token"] || "");
-  return /^[A-Za-z0-9_-]{20,}$/.test(t) ? t : "";
-};
-async function currentStudent(req) {
-  const t = studentToken(req);
-  const st = t ? await studentByToken(hashToken(t)) : null;
-  if (!st) { const e = new Error("Join your class first."); e.status = 401; throw e; }
-  return st;
-}
-app.post("/api/student/join", authLimiter, dbRoute(async (req, res) => {
-  const code = String(req.body?.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-  const name = String(req.body?.name || "").trim().replace(/\s+/g, " ").slice(0, 30);
-  if (!code) return fail(res, 400, "Enter the class code from your teacher.");
-  if (name.length < 2) return fail(res, 400, "Enter your first name.");
-  if (/[@\d]/.test(name)) return fail(res, 400, "Use your first name only. Do not enter an email address or numbers.");
-  const token = newToken();
-  const joined = await joinClass(code, name, hashToken(token));
-  if (!joined) return fail(res, 404, "That class code was not found. Check it with your teacher.");
-  res.status(201).json({ token, student: { name: joined.student.display_name }, className: joined.className });
-}));
-app.get("/api/student/assignments", dbRoute(async (req, res) => {
-  const st = await currentStudent(req);
-  const items = await studentAssignments(st.id, st.class_id);
-  res.json({ student: { name: st.display_name }, className: st.class_name, assignments: items.map(a => ({
-    id: a.id, title: a.title, body: a.body, due: a.due_at, answer: a.answer || "", submittedAt: a.submitted_at || null,
-    // Students see the questions and options, never the correct answers.
-    quiz: a.quiz ? a.quiz.map(q => ({ question: q.question, options: q.options })) : null,
-    answers: a.answers || null, score: a.score ?? null, total: a.total ?? null
-  })) });
-}));
-app.post("/api/student/assignments/:id/submit", dbRoute(async (req, res) => {
-  const st = await currentStudent(req);
-  if (!(await studentCanSee(req.params.id, st.class_id))) return fail(res, 404, "Assignment not found.");
-  const quiz = await assignmentQuiz(req.params.id);
-  if (quiz) {
-    const answers = Array.isArray(req.body?.answers) ? req.body.answers.map(v => (Number.isInteger(v) ? v : null)) : [];
-    if (answers.length !== quiz.length) return fail(res, 400, "Answer every question before you submit.");
-    if (answers.some((v, i) => v !== null && (v < 0 || v >= quiz[i].options.length))) return fail(res, 400, "One of your answers is not a valid option.");
-    const { score, total } = markQuiz(quiz, answers);
-    await submitAnswer(req.params.id, st.id, { answer: `Score ${score} of ${total}`, score, total, answers });
-    return res.json({ ok: true, score, total, message: `You scored ${score} out of ${total}.` });
-  }
-  const answer = String(req.body?.answer || "").slice(0, 5000);
-  if (!answer.trim()) return fail(res, 400, "Write your answer before you submit.");
-  await submitAnswer(req.params.id, st.id, { answer });
-  res.json({ ok: true, message: "Submitted. Your teacher can now see your answer." });
-}));
-
-app.get("/api/student/messages", dbRoute(async (req, res) => {
-  const st = await currentStudent(req);
-  res.json({ messages: await studentMessages(st.id, st.class_id) });
-}));
-app.post("/api/student/messages", dbRoute(async (req, res) => {
-  const st = await currentStudent(req);
-  const body = String(req.body?.body || "").trim();
-  if (!body) return fail(res, 400, "Write a message first.");
-  if (body.length > 1000) return fail(res, 400, "Keep messages under 1000 characters.");
-  const m = await postMessage({ classId: st.class_id, fromRole: "student", fromStudentId: st.id, senderName: st.display_name, body });
-  res.status(201).json({ message: m });
-}));
 
 app.get("/api/plans", (req, res) => res.json({
   plans: [
@@ -501,7 +142,7 @@ app.get("/api/plans", (req, res) => res.json({
       tagline: "Try the studio",
       features: [
         "15 generations per month, including pictures and illustrations",
-        "AI video is included in Pro and Premium",
+        "10 AI videos per month",
         "150 AI chat messages per month",
         "All 29 resource types with the class-card flow",
         "Pictures and illustrations added to lessons, slides and worksheets",
@@ -514,7 +155,6 @@ app.get("/api/plans", (req, res) => res.json({
       features: [
         "Unlimited generations",
         "Unlimited pictures and flashcard illustrations",
-        `Up to ${Number(process.env.PRO_VIDEO_LIMIT || 10)} AI videos a month`,
         "AI chat with file uploads",
         "PDF, Word, Excel and PowerPoint downloads",
         "Full curriculum catalogue (national and international)",
@@ -536,8 +176,8 @@ app.get("/api/plans", (req, res) => res.json({
 app.post("/api/create-checkout", async (req, res) => {
   try {
     if (!stripe) return fail(res, 500, "Stripe is not configured.");
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const priceId = req.body?.plan === "premium" ? process.env.STRIPE_PRICE_PREMIUM : process.env.STRIPE_PRICE_PRO;
     if (!priceId) return fail(res, 400, "Stripe Price ID missing.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
@@ -547,7 +187,7 @@ app.post("/api/create-checkout", async (req, res) => {
       line_items: [{ price: priceId, quantity: 1 }],
       metadata: { plan: req.body?.plan === "premium" ? "premium" : "pro", email },
       subscription_data: { metadata: { plan: req.body?.plan === "premium" ? "premium" : "pro", email } },
-      success_url: `${origin}/?upgrade=success`,
+      success_url: `${origin}/?upgrade=success&email=${encodeURIComponent(email)}`,
       cancel_url: `${origin}/?upgrade=cancelled`
     });
     res.json({ checkoutUrl: s.url });
@@ -560,10 +200,9 @@ app.post("/api/create-checkout", async (req, res) => {
 app.post("/api/billing-portal", async (req, res) => {
   try {
     if (!stripe) return fail(res, 503, "Billing is not configured yet.");
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const acc = await loadUser(email);
-    const customer = acc?.stripeCustomer;
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const customer = getUser(email).stripeCustomer;
     if (!customer) return fail(res, 400, "No subscription found for this email yet.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
     const session = await stripe.billingPortal.sessions.create({ customer, return_url: `${origin}/#plans` });
@@ -572,25 +211,6 @@ app.post("/api/billing-portal", async (req, res) => {
     console.error(e);
     fail(res, 500, "Could not open subscription management.");
   }
-});
-
-// ---------- voice tutor (browser speech input/output; AI response on server) ----------
-app.post("/api/voice-chat", async (req, res) => {
-  try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
-    if (user.chatUsage >= plans[user.plan].chatLimit) return fail(res, 402, "Your AI chat limit has been reached. Please upgrade.", { upgrade: true });
-    const message = String(req.body?.message || "").trim().slice(0, 3000);
-    if (!message) return fail(res, 400, "Please ask a question.");
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-10).map(x => ({ role: x.role === "assistant" ? "assistant" : "user", content: String(x.text || x.content || "").slice(0, 2000) })) : [];
-    const provider = AI.resolveProvider(req.body?.provider);
-    if (!provider) return fail(res, 503, "No AI provider is configured.");
-    const reply = await AI.generateText({ provider, system: "You are Richard AI Studio's friendly, patient educational voice tutor. Explain clearly, use age-appropriate language, ask helpful follow-up questions, and support teachers and learners.", messages: [...history, { role: "user", content: message }], maxTokens: 1800 });
-    user.chatUsage++; await updateAccount(user);
-    res.json({ reply, provider, usage: user.chatUsage, limit: plans[user.plan].chatLimit });
-  } catch (e) { console.error("Voice tutor error:", e); fail(res, 500, "The voice tutor could not answer. Please try again."); }
 });
 
 // ---------- generators ----------
@@ -706,10 +326,9 @@ async function mapLimit(items, limit, fn) {
 
 app.post("/api/generate", async (req, res) => {
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     const generator = generators[req.body.type];
     if (!generator) return fail(res, 400, "Unknown generator.");
@@ -720,7 +339,7 @@ app.post("/api/generate", async (req, res) => {
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
-   if (user.plan === "free") user.usage++; await updateAccount(user);
+   if (user.plan === "free") user.usage++;
     res.json({ result: text, provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -809,10 +428,9 @@ const smartUpload = (req, res, next) => upload.array("files", 5)(req, res, err =
 app.post("/api/smart-generate", smartUpload, async (req, res) => {
   const uploaded = req.files || [];
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
     const prompt = String(req.body.prompt || "").trim().slice(0, 3000);
 
     // Read the uploads into memory, then delete the temporary copies.
@@ -866,7 +484,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
         messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
         maxTokens: 8192
       });
-      if (user.plan === "free") user.usage++; await updateAccount(user);
+      if (user.plan === "free") user.usage++;
       return { type, label: ROUTE_TYPES[type], result: cleanGeneratedText(raw) };
     });
 
@@ -886,7 +504,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
           const made = await mapLimit(prompts, 3, p => AI.generateImage(pictureRequest(p)));
           images = prompts.map((prompt, i) => ({ prompt, imageUrl: made[i] || null })).filter(x => x.imageUrl);
           if (!images.length) imageError = "Pictures could not be created. Check that GEMINI_API_KEY has image generation enabled.";
-          else if (user.plan === "free") user.usage++; await updateAccount(user);
+          else if (user.plan === "free") user.usage++;
         }
       }
     }
@@ -912,8 +530,8 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
 // ---------- AI topic suggestions for the class-card flow ----------
 app.post("/api/suggest-topics", async (req, res) => {
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const grade = String(req.body.grade || "").slice(0, 60);
     const subject = String(req.body.subject || "").slice(0, 80);
     if (!grade || !subject) return fail(res, 400, "Choose a class and subject first.");
@@ -966,10 +584,10 @@ function cleanupUploads(files) {
 app.post("/api/chat", upload.array("files", 5), async (req, res) => {
   const files = req.files || [];
   try {
-    const email = await sessionEmail(req);
+    const email = emailOf(req);
     if (!validEmail(email)) {
       cleanupUploads(files);
-      return fail(res, 401, "Sign in first.");
+      return fail(res, 400, "Sign in first.");
     }
 
     const message = String(req.body.message || "").slice(0, 4000).trim();
@@ -978,8 +596,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
       return fail(res, 400, "Type a message or upload a file.");
     }
 
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    const user = getUser(email);
 
     if (user.chatUsage >= plans[user.plan].chatLimit) {
       cleanupUploads(files);
@@ -1014,7 +631,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
       maxTokens: 4096
     });
 
-    user.chatUsage++; await updateAccount(user);
+    user.chatUsage++;
     cleanupUploads(files);
 
     res.json({
@@ -1040,7 +657,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
 
 // ---------- file exports ----------
 const sanitizeName = s => String(s || "resource").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "resource";
-const stamp = () => crypto.randomBytes(16).toString("hex");
+const stamp = () => `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
 const downloadUrl = name => `/downloads/${name}`;
 const MAX_CONTENT = 300000;
 
@@ -1358,10 +975,9 @@ app.post("/api/generate-pdf", async (req, res) => {
 // ---------- pictures (Gemini) ----------
 app.post("/api/generate-flashcard-images", async (req, res) => {
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const cards = (Array.isArray(req.body.flashcards) ? req.body.flashcards : []).slice(0, 12);
@@ -1369,7 +985,7 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
     const images = await mapLimit(cards, 4, async c => AI.generateImage(
       `Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`
     ));
-    if (images.some(Boolean) && user.plan === "free") user.usage++; await updateAccount(user);
+    if (images.some(Boolean) && user.plan === "free") user.usage++;
     res.json({ images: cards.map((c, i) => ({ index: i, front: c.front, imageUrl: images[i] || null })), usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -1379,10 +995,9 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
 
 app.post("/api/generate-lesson-visuals", async (req, res) => {
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
@@ -1393,7 +1008,7 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
     if (!images.some(i => i.imageUrl)) {
       return fail(res, 502, "Pictures could not be created. Check that GEMINI_API_KEY is set on the server and that image generation is enabled for it.");
     }
-    if (user.plan === "free") user.usage++; await updateAccount(user);
+    if (user.plan === "free") user.usage++;
     res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -1417,15 +1032,11 @@ function videoErrorMessage(e) {
 
 app.post("/api/generate-video", async (req, res) => {
   try {
-    const email = await sessionEmail(req);
-    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
-    const user = await loadUser(email);
-    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
-    if (plans[user.plan].videoLimit === 0) {
-      return fail(res, 402, "AI video is not included in the Free plan. Upgrade to Pro or Premium to make videos.", { upgrade: true });
-    }
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const user = getUser(email);
     if (user.videoUsage >= plans[user.plan].videoLimit) {
-      return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
+      return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
     }
     if (!AI.gemini) return fail(res, 503, "Video generation needs GEMINI_API_KEY on the server.");
     const prompt = String(req.body.prompt || "").trim();
@@ -1437,7 +1048,7 @@ app.post("/api/generate-video", async (req, res) => {
       console.error("Veo start failed:", e);
       return fail(res, 502, videoErrorMessage(e));
     }
-    user.videoUsage = (user.videoUsage || 0) + 1; await updateAccount(user);
+    user.videoUsage = (user.videoUsage || 0) + 1;
     const id = crypto.randomBytes(12).toString("hex");
     videoJobs.set(id, { email, op, videoUrl: null, error: null, misses: 0, created: Date.now() });
     res.json({ jobId: id, message: "Video generation started. This can take a few minutes." });
@@ -1449,7 +1060,7 @@ app.post("/api/generate-video", async (req, res) => {
 
 app.get("/api/video-status/:id", async (req, res) => {
   const job = videoJobs.get(req.params.id);
-  if (!job || job.email !== (await sessionEmail(req))) return fail(res, 404, "Video job not found. Start the video again.");
+  if (!job || job.email !== emailOf(req)) return fail(res, 404, "Video job not found. Start the video again.");
   if (job.videoUrl) return res.json({ done: true, videoUrl: job.videoUrl });
   if (job.error) return fail(res, 500, job.error);
   try {
@@ -1518,13 +1129,8 @@ app.use((req, res) => {
 });
 
 const PORT = process.env.PORT || 10000;
-initStore().then(() => {
-  app.listen(PORT, "0.0.0.0", () => {
-    const status = AI.providerStatus();
-    console.log(`Richard AI Studio running on port ${PORT}. Default AI provider: ${status.default || "none configured"}`);
-  });
-}).catch(e => {
-  console.error("Could not start: the database connection failed.", e.message);
-  process.exit(1);
+const server = app.listen(PORT, "0.0.0.0", () => {
+  const status = AI.providerStatus();
+  console.log(`Richard AI Studio running on port ${PORT}. Default AI provider: ${status.default || "none configured"}`);
 });
 
