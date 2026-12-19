@@ -574,6 +574,25 @@ app.post("/api/billing-portal", async (req, res) => {
   }
 });
 
+// ---------- voice tutor (browser speech input/output; AI response on server) ----------
+app.post("/api/voice-chat", async (req, res) => {
+  try {
+    const email = await sessionEmail(req);
+    if (!validEmail(email)) return fail(res, 401, "Sign in first.");
+    const user = await loadUser(email);
+    if (needsVerified(user)) return fail(res, 403, VERIFY_MSG, { verify: true });
+    if (user.chatUsage >= plans[user.plan].chatLimit) return fail(res, 402, "Your AI chat limit has been reached. Please upgrade.", { upgrade: true });
+    const message = String(req.body?.message || "").trim().slice(0, 3000);
+    if (!message) return fail(res, 400, "Please ask a question.");
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-10).map(x => ({ role: x.role === "assistant" ? "assistant" : "user", content: String(x.text || x.content || "").slice(0, 2000) })) : [];
+    const provider = AI.resolveProvider(req.body?.provider);
+    if (!provider) return fail(res, 503, "No AI provider is configured.");
+    const reply = await AI.generateText({ provider, system: "You are Richard AI Studio's friendly, patient educational voice tutor. Explain clearly, use age-appropriate language, ask helpful follow-up questions, and support teachers and learners.", messages: [...history, { role: "user", content: message }], maxTokens: 1800 });
+    user.chatUsage++; await updateAccount(user);
+    res.json({ reply, provider, usage: user.chatUsage, limit: plans[user.plan].chatLimit });
+  } catch (e) { console.error("Voice tutor error:", e); fail(res, 500, "The voice tutor could not answer. Please try again."); }
+});
+
 // ---------- generators ----------
 
 const generators={
