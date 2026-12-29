@@ -1168,6 +1168,18 @@ document.addEventListener('click', async e=>{
   finally{ b.disabled=false; b.textContent=old; }
 });
 document.addEventListener('click', e=>{
+  const b=e.target.closest('button[data-smart-images-id]');
+  if(!b) return;
+  const item=smartExportStore[b.dataset.smartImagesId];
+  const imgs=item&&item.images||[];
+  if(!imgs.length){ $('smartStatus').textContent='No illustration is available for this material.'; return; }
+  imgs.forEach((src,i)=>{
+    const a=document.createElement('a'); a.href=src; a.download='richard-ai-material-illustration-'+(i+1)+'.svg';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('smartStatus').textContent='Illustration download started.';
+});
+document.addEventListener('click', e=>{
   const b=e.target.closest('button[data-smart-images]');
   if(!b) return;
   const imgs=Array.from($('smartOutput').querySelectorAll('.picture-grid img'));
