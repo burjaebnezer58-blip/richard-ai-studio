@@ -1,0 +1,227 @@
+/* RICHARD AI STUDIO — MODERN TEACHER WORKSPACE */
+
+:root {
+  --brand: #3157d5;
+  --brand-ink: #18358c;
+  --brand-soft: #eaf0ff;
+  --ink: #172033;
+  --ink-2: #475569;
+  --muted: #64748b;
+  --card: #ffffff;
+  --line: #e5eaf2;
+  --line-2: #cbd5e1;
+  --tint: #f5f7fb;
+  --radius: 18px;
+  --radius-sm: 10px;
+  --shadow: 0 5px 22px rgba(30, 50, 90, .06);
+  --shadow-lg: 0 15px 45px rgba(30, 50, 90, .12);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 100px;
+}
+
+body {
+  background: #f4f7fc !important;
+  color: var(--ink) !important;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+  line-height: 1.6;
+}
+
+a { transition: .2s ease; }
+
+button, .btn, input, select, textarea {
+  font-family: inherit !important;
+}
+
+button, .btn {
+  border-radius: 11px !important;
+  font-weight: 700 !important;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease !important;
+}
+
+button:hover, .btn:hover {
+  transform: translateY(-1px);
+}
+
+.navlinks {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255,255,255,.94) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 3px 16px rgba(30,50,90,.04);
+}
+
+.navlinks a {
+  font-weight: 650;
+  border-radius: 9px;
+}
+
+.section {
+  max-width: 1180px;
+  margin: 32px auto !important;
+  padding: 30px !important;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+
+.card, .output-card {
+  border-radius: 17px !important;
+  border-color: var(--line) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+#top {
+  max-width: 1180px;
+  margin: 28px auto !important;
+  padding: 44px 36px !important;
+  border-radius: 25px;
+  background: linear-gradient(125deg, #102b70 0%, #2455c7 55%, #6285ed 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 18px 45px rgba(35,75,170,.2);
+}
+
+#top h1, #top h2, #top p, #top .eyebrow {
+  color: #fff !important;
+}
+
+#top a, #top button {
+  border-radius: 11px !important;
+}
+
+#richard-dashboard {
+  max-width: 1180px;
+  margin: 30px auto !important;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+#richard-dashboard .dashboard-card,
+#richard-dashboard a {
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+#richard-dashboard a:hover {
+  transform: translateY(-4px);
+}
+
+#studio, #prompt, #video, #plans, #curriculum {
+  scroll-margin-top: 95px;
+}
+
+.section-head {
+  margin-bottom: 24px;
+}
+
+.section-head h2, .section h2 {
+  color: #172b55;
+  letter-spacing: -.5px;
+}
+
+.eyebrow {
+  color: var(--brand) !important;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+input[type=text],
+input[type=email],
+input:not([type]),
+input[type=number],
+select, textarea {
+  border: 1px solid var(--line-2) !important;
+  border-radius: 11px !important;
+  background: #fff !important;
+  padding: 12px 14px !important;
+  color: var(--ink) !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px rgba(49,87,213,.12) !important;
+}
+
+label {
+  color: #334155 !important;
+  font-weight: 700 !important;
+}
+
+.chip {
+  border-radius: 999px !important;
+  padding: 9px 15px !important;
+}
+
+.chip.picked {
+  background: var(--brand) !important;
+  color: #fff !important;
+}
+
+.notice {
+  border-radius: 12px !important;
+}
+
+.output-card {
+  padding: 25px !important;
+}
+
+.summary {
+  border-radius: 18px !important;
+}
+
+.footer {
+  margin-top: 45px;
+  padding: 32px 20px;
+  background: #10234b;
+  color: #dbeafe;
+}
+
+.footer a { color: #fff; }
+
+@media (max-width: 860px) {
+  .section {
+    margin: 18px 12px !important;
+    padding: 20px !important;
+    border-radius: 17px;
+  }
+
+  #top {
+    margin: 16px 12px !important;
+    padding: 30px 22px !important;
+    border-radius: 18px;
+  }
+
+  #richard-dashboard {
+    margin: 18px 12px !important;
+  }
+
+  .navlinks {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .section {
+    padding: 16px !important;
+  }
+
+  #top {
+    padding: 25px 18px !important;
+  }
+
+  button, .btn {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
