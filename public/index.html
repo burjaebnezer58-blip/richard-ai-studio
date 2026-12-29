@@ -1142,7 +1142,7 @@ $('smartBtn').addEventListener('click', async ()=>{
     const smartTitle = (prompt || 'Learning material').replace(/\\s+/g,' ').slice(0,90);
     out.innerHTML = j.results.map((x,i)=>{
       const id='p'+i; copyStore[id]=x.result; smartExportStore[id]={text:x.result,title:(x.label+' - '+smartTitle).slice(0,120)};
-      const ex = '<button type="button" class="btn-export btn-small" data-smart-export="pdf" data-smart-id="'+id+'">Download PDF</button><button type="button" class="btn-export btn-small" data-smart-export="docx" data-smart-id="'+id+'">Download Word</button>'+(x.type==='slides' ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Download PowerPoint</button>' : '');
+      const ex = '<button type="button" class="btn-export btn-small" data-smart-export="pdf" data-smart-id="'+id+'">Download PDF</button><button type="button" class="btn-export btn-small" data-smart-export="docx" data-smart-id="'+id+'">Download Word</button>'+((x.type==='slides' || /flash.?cards/i.test(x.label||'')) ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Download PowerPoint</button>' : '');
       return outputCard(id, x.label, renderMarkdown(x.result), true, ex);
     }).join('')
       + ((j.images&&j.images.length) ? outputCard('pp','Pictures', picturesHtml(j.images), false, '<button type="button" class="btn-export btn-small" data-smart-images>Download illustrations (SVG)</button>') : '');
@@ -1298,11 +1298,23 @@ function parseSlides(text){
     activity:(b.match(/Activity:\s*(.+)/i)||[])[1]||''
   })) || [];
 }
+function parseFlashcardSlides(text){
+  const source=String(text||'');
+  const blocks=source.match(/CARD\\s+\\d+[\\s\\S]*?(?=CARD\\s+\\d+|$)/gi)||[];
+  return blocks.map((block,index)=>{
+    const front=(block.match(/Front:\\s*([\\s\\S]*?)(?=Back:|$)/i)||[])[1]||'';
+    const back=(block.match(/Back:\\s*([\\s\\S]*?)(?=Image prompt:|$)/i)||[])[1]||'';
+    const imagePrompt=(block.match(/Image prompt:\\s*([\\s\\S]*)/i)||[])[1]||'';
+    return {title:'Flashcard '+(index+1),bullets:'Front: '+front.trim()+'\\n\\nBack: '+back.trim(),notes:'',imagePrompt:imagePrompt.trim(),activity:''};
+  }).filter(slide=>slide.bullets.replace(/Front:|Back:/g,'').trim());
+}
 function exportSlides(text, button, title){
   if(!requireSignIn()) return;
   const slides = parseSlides(text);
-  if(!slides.length){ notice($('startNote'), 'No slides were found in that outline.', 'warn'); return; }
-  exportFile('/api/generate-ppt', {email:userEmail, title:title||currentTitle||pick.topic||'Presentation', slides,
+  const pptSlides=slides.length?slides:parseFlashcardSlides(text);
+  if(!pptSlides.length){ notice($('smartStatus'), 'No slide or flashcard content was found for PowerPoint.', 'warn'); return; }
+  const exportTitle=title||currentTitle||pick.topic||'Learning materials';
+  exportFile('/api/generate-ppt', {email:userEmail, title:exportTitle, slides:pptSlides,
     theme:pptThemeId, withImages:$('pptImages').checked?'1':'0'}, button);
 }
 $('pptBtn').addEventListener('click', ()=>{
