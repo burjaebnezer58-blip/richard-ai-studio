@@ -1141,9 +1141,10 @@ $('smartBtn').addEventListener('click', async ()=>{
     st.textContent='Made '+j.results.length+' item(s)'+(j.attached&&j.attached.length?' from '+j.attached.join(', '):'')+'. '+notes.join(' ');
     const smartTitle = (prompt || 'Learning material').replace(/\\s+/g,' ').slice(0,90);
     out.innerHTML = j.results.map((x,i)=>{
-      const id='p'+i; copyStore[id]=x.result; smartExportStore[id]={text:x.result,title:(x.label+' - '+smartTitle).slice(0,120)};
-      const ex = '<button type="button" class="btn-export btn-small" data-smart-export="pdf" data-smart-id="'+id+'">Download PDF</button><button type="button" class="btn-export btn-small" data-smart-export="docx" data-smart-id="'+id+'">Download Word</button>'+((x.type==='slides' || /flash.?cards/i.test(x.label||'')) ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Download PowerPoint</button>' : '');
-      return outputCard(id, x.label, renderMarkdown(x.result), true, ex);
+      const id='p'+i; copyStore[id]=x.result; smartExportStore[id]={text:x.result,title:(x.label+' - '+smartTitle).slice(0,120),images:(x.images||[]).map(v=>v.imageUrl)};
+      const ex = '<button type="button" class="btn-export btn-small" data-smart-export="pdf" data-smart-id="'+id+'">Download PDF</button><button type="button" class="btn-export btn-small" data-smart-export="docx" data-smart-id="'+id+'">Download Word</button>'+((x.type==='slides' || /flash.?cards/i.test(x.label||'')) ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Download PowerPoint</button>' : '')+((x.images&&x.images.length) ? '<button type="button" class="btn-export btn-small" data-smart-images-id="'+id+'">Download illustration (SVG)</button>' : '');
+      const visual = x.images&&x.images.length ? '<h4>Pictures and illustrations</h4>'+picturesHtml(x.images) : '';
+      return outputCard(id, x.label, renderMarkdown(x.result)+visual, true, ex);
     }).join('')
       + ((j.images&&j.images.length) ? outputCard('pp','Pictures', picturesHtml(j.images), false, '<button type="button" class="btn-export btn-small" data-smart-images>Download illustrations (SVG)</button>') : '');
     refreshAccount();
@@ -1160,7 +1161,7 @@ document.addEventListener('click', async e=>{
   const old=b.textContent; b.disabled=true; b.textContent='Preparing…';
   try{
     const endpoint=kind==='pdf'?'/api/generate-pdf':'/api/generate-docx';
-    const file=await postJSON(endpoint,{email:userEmail,title:item.title,content:item.text,images:[]});
+    const file=await postJSON(endpoint,{email:userEmail,title:item.title,content:item.text,images:item.images||[]});
     window.open(file.downloadUrl,'_blank');
     status.textContent=kind==='pdf'?'PDF is ready to download.':'Word document is ready to download.';
   }catch(err){ status.textContent='Download failed: '+err.message; }
