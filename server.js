@@ -88,15 +88,20 @@ app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 // Resolve the signed-in identity from the HttpOnly session cookie.
-// Never use a browser-supplied email as proof of authentication.
+// Only account entry points and public metadata remain accessible without a session.
+const publicApiPaths = new Set([
+  "/api/register", "/api/login", "/api/me", "/api/logout",
+  "/api/auth", "/api/plans", "/api/providers"
+]);
 app.use(async (req, res, next) => {
-  if (!req.path.startsWith("/api/")) return next();
+  if (!req.path.startsWith("/api/") || publicApiPaths.has(req.path)) return next();
   try {
     req.authEmail = await authenticatedEmail(req);
   } catch (error) {
     console.error("Session lookup failed:", error.message);
-    req.authEmail = "";
+    return res.status(503).json({ error: "Sign-in service is temporarily unavailable. Please try again." });
   }
+  if (!req.authEmail) return res.status(401).json({ error: "Please sign in to continue." });
   next();
 });
 app.use(express.static(PUBLIC, {
