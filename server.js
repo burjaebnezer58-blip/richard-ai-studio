@@ -1150,14 +1150,37 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
 app.post("/api/generate-lesson-visuals", async (req, res) => {
   try {
     const email = emailOf(req);
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
     const user = await Store.getCurrentAccount(email);
     if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
-    const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
-    if (!prompts.length) return fail(res, 400, "No visual prompts found in this lesson plan.");
-    const images = prompts.map(prompt => ({ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }));
-    res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
+    if (!AI.gemini) return fail(res, 503, "Real lesson illustrations need GEMINI_API_KEY on the server.");
+    const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : [])
+      .slice(0, 4).map(p => String(p).trim().slice(0, 900)).filter(p => p.length > 12);
+    if (!prompts.length) return fail(res, 400, "No usable visual prompts found in this lesson plan.");
+    const generated = await mapLimit(prompts, 2, async prompt => {
+      try { return await AI.generateImage(pictureRequest(prompt)); }
+      catch (error) {
+        console.error("Lesson illustration generation failed:", error);
+        return null;
+      }
+    });
+    const images = prompts.map((prompt, index) => ({
+      prompt,
+      imageUrl: generated[index] || null,
+      kind: "illustration"
+    }));
+    const pictures = images.filter(item => item.imageUrl).length;
+    if (!pictures) return fail(res, 502, "No real illustrations were generated. Check the Gemini image model, API quota and billing, then try again.");
+    if (user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
+    res.json({
+      images,
+      pictures,
+      note: pictures < prompts.length ? `${pictures} of ${prompts.length} illustrations were generated. Missing images are shown as unavailable, not replaced with placeholders.` : "",
+      usage: user.usage,
+      limit: plans[user.plan].monthlyLimit
+    });
   } catch (e) {
     console.error("Lesson visual generation request failed:", e);
     fail(res, 500, pictureErrorMessage(e));
