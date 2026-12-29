@@ -463,6 +463,16 @@ app.post("/api/generate", async (req, res) => {
 });
 
 
+// Zero-cost, self-contained SVG illustrations; no external image service or API key required.
+function fallbackIllustration(prompt) {
+  const title = String(prompt || "Classroom visual").replace(/[&<>"]/g, "").split(/[.!?]/)[0].slice(0, 72) || "Classroom visual";
+  const street = /street|banyan|dog|school bag|rahul|india|people.*animals/i.test(prompt);
+  const svg = street
+    ? '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><rect width="900" height="600" rx="24" fill="#eaf6ff"/><rect y="390" width="900" height="210" fill="#e7d7b8"/><rect y="300" width="900" height="95" fill="#f6c77b"/><rect x="30" y="190" width="180" height="200" fill="#f2a65a"/><path d="M20 195L120 125L220 195Z" fill="#b94f42"/><rect x="55" y="230" width="42" height="55" fill="#bde5f5"/><rect x="145" y="230" width="42" height="55" fill="#bde5f5"/><path d="M655 390V195" stroke="#80502c" stroke-width="28"/><path d="M660 210C560 185 555 95 640 90C650 15 785 30 785 105C875 110 865 225 775 225C745 275 670 260 660 210Z" fill="#3b9b58"/><circle cx="355" cy="245" r="35" fill="#9b5b36"/><path d="M320 285Q355 265 390 285L405 390H305Z" fill="#e34f63"/><path d="M325 385L315 455M385 385L398 455" stroke="#334155" stroke-width="20" stroke-linecap="round"/><path d="M470 420Q485 380 525 400L555 425L540 450H485Z" fill="#b77945"/><circle cx="535" cy="400" r="23" fill="#b77945"/><path d="M540 380L550 360L560 390" fill="#8d5836"/><rect x="405" y="310" width="58" height="72" rx="12" fill="#2878c8"/><path d="M418 310Q434 285 450 310" fill="none" stroke="#174d87" stroke-width="8"/><rect x="24" y="24" width="852" height="55" rx="14" fill="#fff"/><text x="48" y="59" font-family="Arial" font-size="24" font-weight="bold" fill="#17324d">' + title + '</text><g font-family="Arial" font-size="20" font-weight="bold" fill="#17324d" stroke="#334155" stroke-width="3"><path d="M350 205L290 130H245M540 385L570 300H600M435 310L475 250H510M700 130L780 55H825" fill="none"/><rect x="130" y="100" width="135" height="42" rx="10" fill="#fff"/><text x="147" y="128" stroke="none">Person</text><rect x="565" y="255" width="105" height="42" rx="10" fill="#fff"/><text x="582" y="283" stroke="none">Animal</text><rect x="470" y="205" width="125" height="42" rx="10" fill="#fff"/><text x="488" y="233" stroke="none">Thing</text><rect x="760" y="25" width="110" height="42" rx="10" fill="#fff"/><text x="777" y="53" stroke="none">Place</text></g><text x="35" y="555" font-family="Arial" font-size="17" fill="#334155">Boy • dog • school bag • banyan tree • street</text></svg>'
+    : '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><rect width="900" height="600" rx="24" fill="#f0f6ff"/><rect x="30" y="28" width="840" height="70" rx="16" fill="#fff"/><text x="60" y="72" font-family="Arial" font-size="27" font-weight="bold" fill="#243b70">' + title + '</text><circle cx="450" cy="300" r="118" fill="#dbeafe" stroke="#4778c7" stroke-width="6"/><text x="450" y="290" text-anchor="middle" font-family="Arial" font-size="27" font-weight="bold" fill="#1e3a8a">LEARN</text><text x="450" y="330" text-anchor="middle" font-family="Arial" font-size="18" fill="#334155">Explore the key idea</text><g font-family="Arial" text-anchor="middle" font-size="22" font-weight="bold" fill="#24446e"><rect x="90" y="190" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="180" y="250">Understand</text><rect x="630" y="190" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="720" y="250">Examples</text><rect x="90" y="390" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="180" y="450">Practise</text><rect x="630" y="390" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="720" y="450">Remember</text></g><g stroke="#4778c7" stroke-width="5" fill="none"><path d="M330 260L270 245M570 260L630 245M330 365L270 430M570 365L630 430"/></g></svg>';
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 // ---------- one prompt -> only the outputs the teacher asks for ----------
 const ROUTE_TYPES = {
   "lesson-plan": "a full lesson plan",
@@ -608,27 +618,9 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
     let images = [];
     let imageError = "";
     if (String(req.body.illustrations || "") === "1") {
-      if (user.plan === "free" && user.usage >= plans.free.monthlyLimit) {
-        imageError = "Pictures were not made because the free monthly limit is reached.";
-      } else if (!AI.gemini) {
-        imageError = "Pictures need GEMINI_API_KEY to be set on the server.";
-      } else {
-        const prompts = results.flatMap(r => (r.result ? visualPrompts(r.result) : [])).slice(0, 3);
-        if (!prompts.length) {
-          imageError = "No picture ideas were found in the results.";
-        } else {
-          const imageFailures = [];
-          const made = await mapLimit(prompts, 3, async p => {
-            try { return await AI.generateImage(pictureRequest(p)); }
-            catch (error) { imageFailures.push(error); console.error("Smart-generation picture failed:", error); return null; }
-          });
-          images = prompts.map((prompt, i) => ({ prompt, imageUrl: made[i] || null })).filter(x => x.imageUrl);
-          if (!images.length) imageError = imageFailures.length
-            ? pictureErrorMessage(imageFailures[0])
-            : "The image model returned no pictures. Check that IMAGE_MODEL is supported for this Gemini API key.";
-          else if (user.plan === "free") user.usage++;
-        }
-      }
+      const prompts = results.flatMap(r => (r.result ? visualPrompts(r.result) : [])).slice(0, 3);
+      const selected = prompts.length ? prompts : ["A clear classroom illustration explaining " + d.topic + " for " + d.grade + " students"];
+      images = selected.map(prompt => ({ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }));
     }
 
     await Store.updateAccount(user);
@@ -1127,24 +1119,9 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
     const user = await Store.getCurrentAccount(email);
     if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
-    if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
     if (!prompts.length) return fail(res, 400, "No visual prompts found in this lesson plan.");
-    const imageFailures = [];
-    const urls = await mapLimit(prompts, 4, async p => {
-      try { return await AI.generateImage(pictureRequest(p)); }
-      catch (error) { imageFailures.push(error); console.error("Lesson visual generation failed:", error); return null; }
-    });
-    // Keep one entry per prompt, in order, so the client can match each picture to its slide.
-    const images = prompts.map((prompt, i) => ({ prompt, imageUrl: urls[i] || null }));
-    if (!images.some(i => i.imageUrl)) {
-      const reason = imageFailures.length
-        ? pictureErrorMessage(imageFailures[0])
-        : "The image model returned no pictures. Check that IMAGE_MODEL is supported for this Gemini API key.";
-      return fail(res, 502, reason);
-    }
-    if (user.plan === "free") user.usage++;
-    await Store.updateAccount(user);
+    const images = prompts.map(prompt => ({ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }));
     res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error("Lesson visual generation request failed:", e);
