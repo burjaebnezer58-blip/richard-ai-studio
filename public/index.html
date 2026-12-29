@@ -1231,12 +1231,23 @@ loadPptThemes();
 
 /* ---------- one prompt with files ---------- */
 $('smartBtn').addEventListener('click', async ()=>{
-  if(!(await ensureStudioSession())) return;
+  const btn=$('smartBtn'), st=$('smartStatus'), out=$('smartOutput');
+  btn.disabled=true; btn.textContent='Checking sign-in…';
+  st.classList.remove('hidden'); st.textContent='Checking your sign-in…';
+  if(!(await ensureStudioSession())){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Your session could not be verified. Please sign in again, then try once more.';
+    return;
+  }
   const prompt=$('smartPrompt').value.trim();
   const files=Array.from($('smartFiles').files||[]);
-  if(!files.length && prompt.length<5){ $('smartPrompt').focus(); notice($('smartStatus'), 'Describe what you need, or attach a file.', 'warn'); return; }
-  const btn=$('smartBtn'), st=$('smartStatus'), out=$('smartOutput');
-  btn.disabled=true; st.classList.remove('hidden'); st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML='';
+  if(!files.length && prompt.length<5){
+    btn.disabled=false; btn.textContent='Create materials';
+    $('smartPrompt').focus(); st.textContent='Describe what you need, or attach a file.';
+    return;
+  }
+  btn.textContent='Creating…';
+  st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML='';
   try{
     const fd=new FormData();
     fd.append('email',userEmail); fd.append('prompt',prompt);
