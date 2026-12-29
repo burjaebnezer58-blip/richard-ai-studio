@@ -1243,6 +1243,17 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 // ---------- startup ----------
+// Generated files are private to signed-in users; do not expose the downloads folder publicly.
+app.use("/downloads", async (req, res, next) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return res.status(401).json({ error: "Please sign in to access this file." });
+    next();
+  } catch (error) {
+    console.error("Download authorization failed:", error.message);
+    res.status(503).json({ error: "File access is temporarily unavailable." });
+  }
+});
 app.use("/downloads", express.static(DOWNLOADS, { maxAge: "1h" }));
 app.use((req, res) => {
   // Browsers get a readable page with links; API calls keep getting JSON.
