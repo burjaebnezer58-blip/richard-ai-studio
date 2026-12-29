@@ -211,7 +211,7 @@ app.get("/api/me", async (req, res) => {
   try {
     const email = await authenticatedEmail(req);
     if (!email) return fail(res, 401, "Please sign in.");
-    const account = await Store.findAccount(email);
+    const account = await Store.getCurrentAccount(email);
     if (!account) return fail(res, 401, "Account not found.");
     res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
   } catch (e) {
@@ -237,7 +237,7 @@ app.post("/api/auth", async (req, res) => {
   try {
     const email = await authenticatedEmail(req);
     if (!email) return fail(res, 401, "Please sign in.");
-    const account = await Store.findAccount(email);
+    const account = await Store.getCurrentAccount(email);
     if (!account) return fail(res, 401, "Account not found.");
     res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
   } catch (e) {
@@ -1118,6 +1118,7 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
