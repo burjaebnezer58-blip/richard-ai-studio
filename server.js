@@ -10,6 +10,8 @@ import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
 import ExcelJS from "exceljs";
 import * as AI from "./lib/ai.js";
+import * as Store from "./lib/store.js";
+import { hashPassword, verifyPassword, newToken, hashToken } from "./lib/auth.js";
 import { cleanGeneratedText, parseBlocks, parseSheets, sanitizeSheetName } from "./public/shared/text.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +19,24 @@ const PUBLIC = path.join(__dirname, "public");
 const DOWNLOADS = path.join(__dirname, "downloads");
 const UPLOADS = path.join(__dirname, "uploads");
 [DOWNLOADS, UPLOADS].forEach(d => fs.mkdirSync(d, { recursive: true }));
+
+
+function setSessionCookie(res, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `richard_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${secure}`);
+}
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", "richard_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+}
+function sessionToken(req) {
+  const raw = req.headers.cookie || "";
+  const item = raw.split(";").map(x=>x.trim()).find(x=>x.startsWith("richard_session="));
+  return item ? decodeURIComponent(item.slice("richard_session=".length)) : "";
+}
+async function authenticatedEmail(req) {
+  const token = sessionToken(req);
+  return token ? await Store.findSessionEmail(hashToken(token)) : "";
+}
 
 const app = express();
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
@@ -129,10 +149,94 @@ app.get("/health", async (req, res) => {
 
 app.get("/api/providers", (req, res) => res.json(AI.providerStatus()));
 
-app.post("/api/auth", (req, res) => {
-  const email = String(req.body?.email || "").toLowerCase().trim();
-  if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
-  res.json({ user: publicUser(getUser(email)) });
+
+app.post("/api/register", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    const password = String(req.body?.password || "");
+    const name = String(req.body?.name || "").trim().slice(0, 100);
+
+    if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
+    if (password.length < 10) return fail(res, 400, "Password must be at least 10 characters.");
+
+    if (await Store.findAccount(email)) return fail(res, 409, "An account with this email already exists.");
+
+    const account = await Store.createAccount({
+      email, name, passwordHash: hashPassword(password), period: currentPeriod()
+    });
+
+    const token = newToken();
+    await Store.createSession(hashToken(token), email);
+    setSessionCookie(res, token);
+
+    res.status(201).json({
+      user: publicUser({ ...account, plan: account.plan || "free" })
+    });
+  } catch (e) {
+    console.error("Registration failed:", e);
+    fail(res, 500, "Registration could not be completed.");
+  }
+});
+
+app.post("/api/login", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    const password = String(req.body?.password || "");
+    if (!validEmail(email) || !password) return fail(res, 400, "Enter your email and password.");
+
+    const account = await Store.findAccount(email);
+    if (!account || !verifyPassword(password, account.passwordHash)) {
+      return fail(res, 401, "Incorrect email or password.");
+    }
+
+    const token = newToken();
+    await Store.createSession(hashToken(token), email);
+    setSessionCookie(res, token);
+
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Login failed:", e);
+    fail(res, 500, "Login could not be completed.");
+  }
+});
+
+app.get("/api/me", async (req, res) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return fail(res, 401, "Please sign in.");
+    const account = await Store.findAccount(email);
+    if (!account) return fail(res, 401, "Account not found.");
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Session check failed:", e);
+    fail(res, 500, "Could not check your session.");
+  }
+});
+
+app.post("/api/logout", async (req, res) => {
+  try {
+    const token = sessionToken(req);
+    if (token) await Store.deleteSession(hashToken(token));
+    clearSessionCookie(res);
+    res.json({ success: true });
+  } catch (e) {
+    console.error("Logout failed:", e);
+    clearSessionCookie(res);
+    fail(res, 500, "Logout could not be completed.");
+  }
+});
+
+app.post("/api/auth", async (req, res) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return fail(res, 401, "Please sign in.");
+    const account = await Store.findAccount(email);
+    if (!account) return fail(res, 401, "Account not found.");
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Authentication check failed:", e);
+    fail(res, 500, "Could not check authentication.");
+  }
 });
 
 app.get("/api/plans", (req, res) => res.json({
@@ -1127,6 +1231,8 @@ app.use((req, res) => {
 <h1>Page not found</h1><p>The address <code>${req.path.replace(/[<>&"]/g, "")}</code> does not exist.</p>
 <p><a href="/">Studio home</a> · <a href="/chat.html">AI chat</a></p></body>`);
 });
+
+await Store.initStore();
 
 const PORT = process.env.PORT || 10000;
 const server = app.listen(PORT, "0.0.0.0", () => {
