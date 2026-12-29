@@ -581,8 +581,21 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
     const routed = parseRouterJson(await AI.generateText({
       provider, system: ROUTER_SYSTEM, messages: [{ role: "user", text: request, files: attachments }], maxTokens: 512
     }));
+    // Explicit material names in the teacher's own prompt take priority over
+    // the AI router, so a worksheet request cannot silently become a lesson plan.
+    const explicitTypes = [];
+    const addIf = (re, type) => { if (re.test(request) && generators[type]) explicitTypes.push(type); };
+    addIf(/\\bworksheets?\\b/i, "worksheet");
+    addIf(/\\b(?:pptx?|power\\s*points?|slide\\s*decks?)\\b/i, "slides");
+    addIf(/\\b(?:lesson\\s*plans?|teaching\\s*plans?)\\b/i, "lesson-plan");
+    addIf(/\\bDLPs?\\b/i, "dlp");
+    addIf(/\\bflash\\s*cards?\\b/i, "flashcards");
+    addIf(/\\bquizzes?\\b/i, "quiz");
+    addIf(/\\bquestion\\s*papers?|test\\s*papers?\\b/i, "question-paper");
+    addIf(/\\b(?:student\\s*)?notes\\b/i, "notes");
+    addIf(/\\brubrics?\\b/i, "rubric");
     const requested = Array.isArray(routed?.types) ? routed.types.filter(t => generators[t]) : [];
-    let types = [...new Set(requested)].slice(0, 4);
+    let types = [...new Set(explicitTypes.length ? explicitTypes : requested)].slice(0, 4);
     if (!types.length) types = ["lesson-plan"];
 
     // 2. Respect the free monthly limit, one generation per output.
@@ -607,7 +620,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       const raw = await AI.generateText({
         provider,
         system: GEN_SYSTEM,
-        messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
+        messages: [{ role: "user", text: `${sourceNote}TEACHER'S EXACT REQUEST (follow every instruction):\n${request}\n\nCreate the requested ${ROUTE_TYPES[type]} as a complete, classroom-ready resource. Do not substitute another resource type. Preserve the requested topic, grade, subject, curriculum, quantity, difficulty, layout, activities and any other constraints. If a detail is not specified, make a sensible age-appropriate choice.\n\nResource structure:\n${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
         maxTokens: 8192
       });
       if (user.plan === "free") user.usage++;
