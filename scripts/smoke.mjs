@@ -81,12 +81,12 @@ const smartRoute = serverSource.slice(
   serverSource.indexOf('app.post("/api/smart-generate"'),
   serverSource.indexOf("// ---------- AI topic suggestions", serverSource.indexOf('app.post("/api/smart-generate"'))
 );
-assert.match(smartRoute, /AI\\.generateImage\\(pictureRequest\\(job\\.prompt\\)\\)/);
-assert.doesNotMatch(smartRoute, /fallbackIllustration\\(/);
-assert.match(smartRoute, /job\\.item\\.images = generated\\[index\\] \? \[\\{ prompt: job\\.prompt, imageUrl: generated\\[index\\], kind: "illustration" \\}\\] : \[\\]/);
-assert.match(serverSource, /function buildDocx\\(title, content, images = \\[\\]\\)/);
-assert.match(serverSource, /new ImageRun\\(/);
-assert.match(serverSource, /buildDocx\\(req\\.body\\.title, content, req\\.body\\.images\\)/);
+assert.match(smartRoute, /AI\.generateImage\(pictureRequest\(job\.prompt\)\)/);
+assert.doesNotMatch(smartRoute, /fallbackIllustration\(/);
+assert.match(smartRoute, /job\.item\.images = generated\[index\] \? \[\{ prompt: job\.prompt, imageUrl: generated\[index\], kind: "illustration" \}\] : \[\]/);
+assert.match(serverSource, /function buildDocx\(title, content, images = \[\]\)/);
+assert.match(serverSource, /new ImageRun\(/);
+assert.match(serverSource, /buildDocx\(req\.body\.title, content, req\.body\.images\)/);
 console.log("PASS smart materials generate real illustrations and Word exports embed supplied images");
 
 
