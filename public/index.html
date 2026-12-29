@@ -1084,7 +1084,7 @@ function outputCard(id, label, bodyHtml, copyText, extra){
 const copyStore = {};
 
 $('createBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
+  if(!(await ensureStudioSession())) return;
   if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return;
   const btn=$('createBtn'), st=$('startNote'), out=$('outputs');
   const autoPictures = $('autoPictures').checked;
