@@ -91,7 +91,7 @@ app.use(express.urlencoded({ extended: true }));
 // Only account entry points and public metadata remain accessible without a session.
 const publicApiPaths = new Set([
   "/api/register", "/api/login", "/api/me", "/api/logout",
-  "/api/auth", "/api/plans", "/api/providers"
+  "/api/auth", "/api/plans", "/api/providers", "/api/ppt-themes"
 ]);
 app.use(async (req, res, next) => {
   if (!req.path.startsWith("/api/") || publicApiPaths.has(req.path)) return next();
