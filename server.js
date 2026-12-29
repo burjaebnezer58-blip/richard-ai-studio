@@ -614,6 +614,12 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       return { type, label: ROUTE_TYPES[type], result: cleanGeneratedText(raw) };
     });
 
+    // mapLimit records individual failures as null; stop cleanly before processing visuals.
+    if (results.some(r => !r || !r.result)) {
+      cleanupUploads(uploaded);
+      return fail(res, 503, "Gemini is temporarily busy. Please wait a minute and try Create materials again.");
+    }
+
     // Pictures: up to 3 classroom visuals taken from the picture ideas in the results.
     let images = [];
     let imageError = "";
