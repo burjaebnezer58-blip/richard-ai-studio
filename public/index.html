@@ -1374,7 +1374,8 @@ function runVideo(prompt, onTick){
     }, 4000);
   });
 }
-$('videoBtn').addEventListener('click', async ()=>{
+const videoButton = $('videoBtn');
+if(videoButton) videoButton.addEventListener('click', async ()=>{
   if(!requireSignIn()) return;
   const prompt=$('videoPrompt').value.trim();
   if(prompt.length<10){ $('videoPrompt').focus(); setVideoStatus('Describe the video in at least a sentence.', 'warn'); return; }
