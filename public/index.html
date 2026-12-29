@@ -895,6 +895,23 @@ fillCountries();
   if(cur!==null && cur!=='') $('curriculum').value = cur;
   $('customCurriculum').value = localStorage.getItem('customCurriculum') || '';
   $('customCurriculum').classList.toggle('hidden', $('curriculum').value!=='__custom');
+  const params = new URLSearchParams(window.location.search);
+  const requestedCountry = params.get('country');
+  const requestedCurriculum = params.get('curriculum');
+  if(requestedCountry && C.countries.includes(requestedCountry)){
+    $('country').value = requestedCountry;
+    $('customCountry').classList.add('hidden');
+    fillCurricula(requestedCountry);
+    localStorage.setItem('country', requestedCountry);
+    if(requestedCurriculum){
+      const match = Array.from($('curriculum').options).find(o=>o.value===requestedCurriculum || o.textContent===requestedCurriculum);
+      if(match){ $('curriculum').value=match.value; localStorage.setItem('curriculum',match.value); }
+      else { $('curriculum').value='__custom'; $('customCurriculum').value=requestedCurriculum; $('customCurriculum').classList.remove('hidden'); localStorage.setItem('curriculum','__custom'); localStorage.setItem('customCurriculum',requestedCurriculum); }
+    }
+    updateSummary();
+    history.replaceState({},'',window.location.pathname);
+    setTimeout(()=>document.getElementById('studio')?.scrollIntoView({behavior:'smooth',block:'start'}),250);
+  }
 })();
 
 /* ---------- stats and footer ---------- */
