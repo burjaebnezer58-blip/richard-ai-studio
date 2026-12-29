@@ -77,6 +77,19 @@ assert.doesNotMatch(lessonVisualRoute, /fallbackIllustration\(/);
 assert.match(lessonVisualRoute, /imageUrl: generated\[index\] \|\| null/);
 console.log("PASS lesson visuals use real image generation and never substitute generic placeholders");
 
+const smartRoute = serverSource.slice(
+  serverSource.indexOf('app.post("/api/smart-generate"'),
+  serverSource.indexOf("// ---------- AI topic suggestions", serverSource.indexOf('app.post("/api/smart-generate"'))
+);
+assert.match(smartRoute, /AI\\.generateImage\\(pictureRequest\\(job\\.prompt\\)\\)/);
+assert.doesNotMatch(smartRoute, /fallbackIllustration\\(/);
+assert.match(smartRoute, /job\\.item\\.images = generated\\[index\\] \? \[\\{ prompt: job\\.prompt, imageUrl: generated\\[index\\], kind: "illustration" \\}\\] : \[\\]/);
+assert.match(serverSource, /function buildDocx\\(title, content, images = \\[\\]\\)/);
+assert.match(serverSource, /new ImageRun\\(/);
+assert.match(serverSource, /buildDocx\\(req\\.body\\.title, content, req\\.body\\.images\\)/);
+console.log("PASS smart materials generate real illustrations and Word exports embed supplied images");
+
+
 assert.match(serverSource, /app\.use\("\/downloads", async \(req, res, next\)/);
 assert.match(serverSource, /if \(!email\) return res\.status\(401\)\.json\(\{ error: "Please sign in to access this file\." \}\)/);
 assert.match(serverSource, /"\/api\/ppt-themes"/);
