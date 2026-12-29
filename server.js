@@ -180,6 +180,7 @@ app.post("/api/register", async (req, res) => {
       user: publicUser({ ...account, plan: account.plan || "free" })
     });
   } catch (e) {
+    if (e?.code === "23505") return fail(res, 409, "An account with this email already exists.");
     console.error("Registration failed:", e);
     fail(res, 500, "Registration could not be completed.");
   }
@@ -191,7 +192,7 @@ app.post("/api/login", async (req, res) => {
     const password = String(req.body?.password || "");
     if (!validEmail(email) || !password) return fail(res, 400, "Enter your email and password.");
 
-    const account = await Store.findAccount(email);
+    const account = await Store.getCurrentAccount(email);
     if (!account || !verifyPassword(password, account.passwordHash)) {
       return fail(res, 401, "Incorrect email or password.");
     }
