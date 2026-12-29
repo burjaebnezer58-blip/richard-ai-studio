@@ -1084,11 +1084,24 @@ function outputCard(id, label, bodyHtml, copyText, extra){
 const copyStore = {};
 
 $('createBtn').addEventListener('click', async ()=>{
-  if(!(await ensureStudioSession())) return;
-  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return;
-  const btn=$('createBtn'), st=$('startNote'), out=$('outputs');
+  const btn=$('createBtn'), st=$('startNote');
+  btn.disabled=true;
+  btn.textContent='Checking sign-in…';
+  st.textContent='Checking your sign-in…';
+  if(!(await ensureStudioSession())){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Please sign in, then click Create materials again.';
+    return;
+  }
+  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Please choose a class, subject, topic and at least one material type.';
+    return;
+  }
+  btn.textContent='Creating…';
+  const out=$('outputs');
   const autoPictures = $('autoPictures').checked;
-  btn.disabled=true; out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
+  out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
   const textTypes = pick.outputs.filter(t=>t!=='illustrations');
   const wantsPictureCard = pick.outputs.includes('illustrations');
   const made=[];
@@ -1152,6 +1165,7 @@ $('createBtn').addEventListener('click', async ()=>{
     refreshAccount();
   }finally{
     btn.disabled=false;
+    btn.textContent='Create materials';
     updateSummary();
     out.scrollIntoView({behavior:'smooth',block:'start'});
   }
