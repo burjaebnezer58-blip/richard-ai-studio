@@ -930,14 +930,17 @@ document.querySelectorAll('[data-count]').forEach(el=>{
   el.textContent = k==='countries' ? C.counts.countries : k==='systems' ? C.counts.systems : el.textContent;
 });
 function renderCatalogLists(){
-  $('intlList').innerHTML = C.international.map(v=>'<span>'+esc(v)+'</span>').join('');
+  const intlList = $('intlList');
+  if(intlList) intlList.innerHTML = C.international.map(v=>'<span>'+esc(v)+'</span>').join('');
   const named = Object.keys(C.national);
-  $('namedList').innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
-  $('countryList').innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
+  const namedList = $('namedList');
+  if(namedList) namedList.innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
+  const countryList = $('countryList');
+  if(countryList) countryList.innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
   const countrySearch = $('countrySearch');
-  if(countrySearch) countrySearch.addEventListener('input', ()=>{
+  if(countrySearch && countryList) countrySearch.addEventListener('input', ()=>{
     const q=countrySearch.value.trim().toLocaleLowerCase();
-    $('countryList').innerHTML = C.countries.filter(c=>c.toLocaleLowerCase().includes(q)).map(c=>'<span>'+esc(c)+'</span>').join('') || '<span>No matching country found.</span>';
+    countryList.innerHTML = C.countries.filter(c=>c.toLocaleLowerCase().includes(q)).map(c=>'<span>'+esc(c)+'</span>').join('') || '<span>No matching country found.</span>';
   });
 }
 renderCatalogLists();
