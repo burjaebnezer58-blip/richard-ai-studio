@@ -251,7 +251,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
     <nav class="navlinks" aria-label="Main">
       <a href="#studio" class="active">Create</a>
       <a href="#prompt">One prompt</a>
-      <a href="#video">Video</a>
+      <a href="/videos.html">Videos</a>
       <a href="/plans.html">Plans</a>
       <a href="/global-curriculum.html">Global curriculum</a>
       <a href="/chat.html">AI Chat</a>
@@ -322,7 +322,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
   <div class="feature-strip">
     <a class="feature" href="#studio"><span class="ico" style="background:#4f46e5">📘</span><div><b>Lesson plans and DLPs</b><span>Timed procedures and objectives</span></div></a>
     <a class="feature" href="#prompt"><span class="ico" style="background:#7c3aed">✨</span><div><b>One prompt, many outputs</b><span>Describe it, attach files, get materials</span></div></a>
-    <a class="feature" href="#video"><span class="ico" style="background:#db2777">🎬</span><div><b>AI video</b><span>Short educational videos from a prompt</span></div></a>
+    <a class="feature" href="/videos.html"><span class="ico" style="background:#db2777">🎬</span><div><b>AI video studio</b><span>Create and download educational videos</span></div></a>
     <a class="feature" href="/voice.html"><span class="ico" style="background:#059669">🎙️</span><div><b>Voice tutor</b><span>Talk through a lesson idea</span></div></a>
   </div>
 </div>
@@ -438,9 +438,8 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
           <div class="chips" id="outputGrid" style="margin-top:10px"></div>
           <div class="two-col" style="margin-top:16px">
             <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoPictures" checked> Add pictures and illustrations to each item</label>
-            <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoVideo"> Also make a short AI video on this topic</label>
           </div>
-          <p class="tools-note">Pictures and videos count toward your monthly allowance.</p>
+          <p class="tools-note">Pictures count toward your monthly allowance. Videos are created separately on the Videos page.</p>
         </div>
 
       </div>
@@ -504,35 +503,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
   </div>
 </section>
 
-<!-- ============ VIDEO ============ -->
-<section class="section" id="video" style="padding-top:8px">
-  <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">AI video</span>
-        <h2>Short educational videos from a prompt</h2>
-        <p>Free accounts get 10 videos a month. Premium is unlimited. A video usually takes a few minutes; this page checks on it for you.</p>
-      </div>
-    </div>
-    <div class="split">
-      <div class="card">
-        <label for="videoPrompt" style="margin-top:0">Describe the video</label>
-        <textarea id="videoPrompt" rows="5" placeholder="A 20-second animated explainer of the water cycle for Grade 4, bright colours, friendly narrator"></textarea>
-        <div style="margin-top:14px"><button id="videoBtn" type="button" class="btn-primary">Generate video</button></div>
-        <p class="tools-note">Describe the scene, the style and the length. Avoid real people and copyrighted characters.</p>
-      </div>
-      <div class="card">
-        <h3 style="font-size:16px">Your video</h3>
-        <div id="videoStatus" class="notice hidden" style="margin-top:12px" role="status"></div>
-        <div id="videoProgress" class="progress-line hidden"><i></i></div>
-        <div id="videoResult" class="hidden">
-          <div class="video-box"><video id="videoPlayer" controls playsinline preload="metadata"></video></div>
-          <p style="margin-top:12px"><a id="videoLink" class="btn btn-light btn-small" href="#" download>Download MP4</a></p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+
 
 <footer class="footer">
   <div class="wrap">
@@ -1097,7 +1068,6 @@ $('createBtn').addEventListener('click', async ()=>{
   if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return;
   const btn=$('createBtn'), st=$('startNote'), out=$('outputs');
   const autoPictures = $('autoPictures').checked;
-  const autoVideo = $('autoVideo').checked;
   btn.disabled=true; out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
   const textTypes = pick.outputs.filter(t=>t!=='illustrations');
   const wantsPictureCard = pick.outputs.includes('illustrations');
@@ -1146,17 +1116,6 @@ $('createBtn').addEventListener('click', async ()=>{
       }catch(err){
         if(err.upgrade){ notice(st, err.message, 'warn'); stop=true; }
         else out.insertAdjacentHTML('beforeend', outputCard('pics'+(cardNo++), 'Pictures', '<p class="notice bad">'+esc(err.message)+'</p>', false));
-      }
-    }
-    if(autoVideo && !stop){
-      st.textContent='Making an AI video…';
-      const vidPrompt = 'Short, friendly, accurate animated educational video for '+pick.grade+' '+pick.subject+': '+pick.topic+'. Clear visuals, no on-screen text, suitable for classroom use.';
-      try{
-        const url = await runVideo(vidPrompt, msg=>{ st.textContent=msg; });
-        out.insertAdjacentHTML('beforeend', outputCard('vid'+(cardNo++), 'AI video', '<div class="video-box"><video controls playsinline preload="metadata" src="'+url+'"></video></div><p style="margin-top:12px"><a class="btn btn-light btn-small" href="'+url+'" download>Download MP4</a></p>', false));
-      }catch(err){
-        if(err.upgrade){ notice(st, err.message, 'warn'); stop=true; }
-        else notes.push('Video: '+err.message);
       }
     }
     if(made.length){
