@@ -67,6 +67,16 @@ assert.match(frontendSource, /postJSON\('\/api\/logout', \{\}\)/);
 assert.match(frontendSource, /postJSON\('\/api\/auth', \{\}\)/);
 console.log("PASS session-based API identity and frontend auth wiring");
 
+
+const lessonVisualRoute = serverSource.slice(
+  serverSource.indexOf('app.post("/api/generate-lesson-visuals"'),
+  serverSource.indexOf('// ---------- AI video', serverSource.indexOf('app.post("/api/generate-lesson-visuals"'))
+);
+assert.match(lessonVisualRoute, /AI\.generateImage\(pictureRequest\(prompt\)\)/);
+assert.doesNotMatch(lessonVisualRoute, /fallbackIllustration\(/);
+assert.match(lessonVisualRoute, /imageUrl: generated\[index\] \|\| null/);
+console.log("PASS lesson visuals use real image generation and never substitute generic placeholders");
+
 assert.match(serverSource, /app\.use\("\/downloads", async \(req, res, next\)/);
 assert.match(serverSource, /if \(!email\) return res\.status\(401\)\.json\(\{ error: "Please sign in to access this file\." \}\)/);
 assert.match(serverSource, /"\/api\/ppt-themes"/);
