@@ -141,8 +141,8 @@
       <div class="rd-trust">✓ Trusted by Educators Worldwide<br><small>Powerful tools. Endless possibilities.</small></div>
     `;
 
-    const studioParent = studio.parentElement;
-    const promptParent = prompt.parentElement;
+    // Move the complete sections, not only their inner .wrap elements.
+    // Keeping #studio and #prompt on their section nodes preserves styling and navigation.
     hero.remove();
     studio.remove();
     prompt.remove();
@@ -151,9 +151,9 @@
 
     main.append(hero);
     main.append(content);
-    content.append(studioParent);
+    content.append(studio);
     content.append(quick);
-    main.append(promptParent);
+    main.append(prompt);
     if (footer) main.append(footer);
     shell.append(sidebar, main);
     header.insertAdjacentElement('afterend', shell);
