@@ -869,7 +869,7 @@ function buildDocx(title, content, images = []) {
     const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/);
     if (!match) return;
     try {
-      const type = match[1] === "jpg" ? "jpeg" : match[1];
+      const type = match[1] === "jpeg" ? "jpg" : match[1];
       children.push(new Paragraph({
         text: index === 0 ? "Lesson Visuals" : "",
         heading: index === 0 ? HeadingLevel.HEADING_2 : undefined,
