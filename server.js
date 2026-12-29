@@ -620,13 +620,16 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       return fail(res, 503, "Gemini is temporarily busy. Please wait a minute and try Create materials again.");
     }
 
-    // Pictures: up to 3 classroom visuals taken from the picture ideas in the results.
+    // Create a relevant, self-contained illustration for each requested material.
     let images = [];
     let imageError = "";
     if (String(req.body.illustrations || "") === "1") {
-      const prompts = results.flatMap(r => (r.result ? visualPrompts(r.result) : [])).slice(0, 3);
-      const selected = prompts.length ? prompts : ["A clear classroom illustration explaining " + d.topic + " for " + d.grade + " students"];
-      images = selected.map(prompt => ({ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }));
+      for (const item of results) {
+        const prompts = visualPrompts(item.result);
+        const prompt = prompts[0] || `A colorful, child-friendly classroom illustration explaining ${d.topic} for ${d.grade} students; subject: ${item.label}.`;
+        item.images = [{ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }];
+        images.push(...item.images);
+      }
     }
 
     await Store.updateAccount(user);
