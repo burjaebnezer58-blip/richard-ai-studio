@@ -617,9 +617,15 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
         if (!prompts.length) {
           imageError = "No picture ideas were found in the results.";
         } else {
-          const made = await mapLimit(prompts, 3, p => AI.generateImage(pictureRequest(p)));
+          const imageFailures = [];
+          const made = await mapLimit(prompts, 3, async p => {
+            try { return await AI.generateImage(pictureRequest(p)); }
+            catch (error) { imageFailures.push(error); console.error("Smart-generation picture failed:", error); return null; }
+          });
           images = prompts.map((prompt, i) => ({ prompt, imageUrl: made[i] || null })).filter(x => x.imageUrl);
-          if (!images.length) imageError = "Pictures could not be created. Check that GEMINI_API_KEY has image generation enabled.";
+          if (!images.length) imageError = imageFailures.length
+            ? pictureErrorMessage(imageFailures[0])
+            : "The image model returned no pictures. Check that IMAGE_MODEL is supported for this Gemini API key.";
           else if (user.plan === "free") user.usage++;
         }
       }
@@ -1124,18 +1130,25 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
     if (!prompts.length) return fail(res, 400, "No visual prompts found in this lesson plan.");
-    const urls = await mapLimit(prompts, 4, p => AI.generateImage(pictureRequest(p)));
+    const imageFailures = [];
+    const urls = await mapLimit(prompts, 4, async p => {
+      try { return await AI.generateImage(pictureRequest(p)); }
+      catch (error) { imageFailures.push(error); console.error("Lesson visual generation failed:", error); return null; }
+    });
     // Keep one entry per prompt, in order, so the client can match each picture to its slide.
     const images = prompts.map((prompt, i) => ({ prompt, imageUrl: urls[i] || null }));
     if (!images.some(i => i.imageUrl)) {
-      return fail(res, 502, "Pictures could not be created. Check that GEMINI_API_KEY is set on the server and that image generation is enabled for it.");
+      const reason = imageFailures.length
+        ? pictureErrorMessage(imageFailures[0])
+        : "The image model returned no pictures. Check that IMAGE_MODEL is supported for this Gemini API key.";
+      return fail(res, 502, reason);
     }
     if (user.plan === "free") user.usage++;
     await Store.updateAccount(user);
     res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not generate lesson visuals.");
+    console.error("Lesson visual generation request failed:", e);
+    fail(res, 500, pictureErrorMessage(e));
   }
 });
 
