@@ -527,7 +527,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
     var b=e.target.closest && e.target.closest('#smartBtn');
     if(!b) return;
     var s=document.getElementById('smartStatus');
-    if(s){s.classList.remove('hidden');s.textContent='Button click received. Starting the material generator…';}
+    if(s && !window.__smartHandlerRegistered){s.classList.remove('hidden');s.textContent='Page setup stopped before the material generator was connected. A page error should appear above or after refresh.';}
   }, true);
 })();
 </script>
@@ -1141,6 +1141,7 @@ $('smartBtn').addEventListener('click', async ()=>{
   }catch(err){ st.textContent=err.message; }
   finally{ btn.disabled=false; }
 });
+window.__smartHandlerRegistered = true;
 
 
 
