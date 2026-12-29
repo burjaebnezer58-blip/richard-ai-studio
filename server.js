@@ -7,9 +7,11 @@ import { fileURLToPath } from "url";
 import Stripe from "stripe";
 import PptxGenJS from "pptxgenjs";
 import PDFDocument from "pdfkit";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
+import { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
 import ExcelJS from "exceljs";
 import * as AI from "./lib/ai.js";
+import * as Store from "./lib/store.js";
+import { hashPassword, verifyPassword, newToken, hashToken } from "./lib/auth.js";
 import { cleanGeneratedText, parseBlocks, parseSheets, sanitizeSheetName } from "./public/shared/text.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,15 +20,32 @@ const DOWNLOADS = path.join(__dirname, "downloads");
 const UPLOADS = path.join(__dirname, "uploads");
 [DOWNLOADS, UPLOADS].forEach(d => fs.mkdirSync(d, { recursive: true }));
 
+
+function setSessionCookie(res, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `richard_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${secure}`);
+}
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", "richard_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+}
+function sessionToken(req) {
+  const raw = req.headers.cookie || "";
+  const item = raw.split(";").map(x=>x.trim()).find(x=>x.startsWith("richard_session="));
+  return item ? decodeURIComponent(item.slice("richard_session=".length)) : "";
+}
+async function authenticatedEmail(req) {
+  const token = sessionToken(req);
+  return token ? await Store.findSessionEmail(hashToken(token)) : "";
+}
+
 const app = express();
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 const upload = multer({ dest: UPLOADS, limits: { fileSize: 20 * 1024 * 1024, files: 5 } });
 
 // Stripe needs the raw body, so this route is registered before express.json().
 // Stripe customer id -> email, filled at checkout so later subscription events can find the user.
-const stripeCustomers = new Map();
 const planForPrice = priceId => (priceId && priceId === process.env.STRIPE_PRICE_PREMIUM ? "premium" : "pro");
-app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req, res) => {
+app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(503).json({ error: "Billing is not configured." });
   let event;
   try {
@@ -40,19 +59,22 @@ app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req,
       const s = event.data.object;
       const email = String(s.customer_details?.email || s.customer_email || s.metadata?.email || "").toLowerCase();
       if (email) {
-        if (s.customer) stripeCustomers.set(s.customer, email);
-        const u = getUser(email);
+        const u = await Store.getCurrentAccount(email);
+        if (!u) throw new Error("Stripe checkout account was not found.");
         u.plan = s.metadata?.plan === "premium" ? "premium" : "pro";
         u.usage = 0;
         u.stripeCustomer = s.customer || null;
+        u.stripeSubscription = s.subscription || null;
+        await Store.updateAccount(u);
       }
     } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
       const sub = event.data.object;
-      const email = stripeCustomers.get(sub.customer);
-      if (email) {
-        const u = getUser(email);
+      const u = await Store.findAccountByStripeCustomer(sub.customer);
+      if (u) {
         const active = event.type !== "customer.subscription.deleted" && ["active", "trialing"].includes(sub.status);
         u.plan = active ? planForPrice(sub.items?.data?.[0]?.price?.id) : "free";
+        u.stripeSubscription = active ? sub.id : null;
+        await Store.updateAccount(u);
       }
     }
     res.json({ received: true });
@@ -64,33 +86,38 @@ app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req,
 
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
+
+// Resolve the signed-in identity from the HttpOnly session cookie.
+// Only account entry points and public metadata remain accessible without a session.
+const publicApiPaths = new Set([
+  "/api/register", "/api/login", "/api/me", "/api/logout",
+  "/api/auth", "/api/plans", "/api/providers", "/api/ppt-themes"
+]);
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith("/api/") || publicApiPaths.has(req.path)) return next();
+  try {
+    req.authEmail = await authenticatedEmail(req);
+  } catch (error) {
+    console.error("Session lookup failed:", error.message);
+    return res.status(503).json({ error: "Sign-in service is temporarily unavailable. Please try again." });
+  }
+  if (!req.authEmail) return res.status(401).json({ error: "Please sign in to continue." });
+  next();
+});
 app.use(express.static(PUBLIC, {
   etag: true,
   maxAge: 0,
   setHeaders: res => res.setHeader("Cache-Control", "no-cache")
 }));
 
-// ---------- users, plans and usage (in memory; resets on restart) ----------
+// ---------- plans and persistent PostgreSQL account usage ----------
 const plans = {
   free: { monthlyLimit: 15, chatLimit: 150, videoLimit: 10 },
   pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity },
   premium: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity }
 };
-const users = new Map();
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
-function getUser(email) {
-  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, videoUsage: 0, period: currentPeriod() });
-  const u = users.get(email);
-  if (u.period !== currentPeriod()) {
-  u.period = currentPeriod();
-  u.usage = 0;
-  u.chatUsage = 0;
-  u.videoUsage = 0;
-}
-  return u;
-}
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
-const emailOf = req => String(req.body?.email || req.query?.email || "").toLowerCase().trim();
+const emailOf = req => String(req.authEmail || "").toLowerCase().trim();
 const validEmail = e => e.includes("@") && e.length <= 254;
 const publicUser = u => ({
   email: u.email,
@@ -129,10 +156,95 @@ app.get("/health", async (req, res) => {
 
 app.get("/api/providers", (req, res) => res.json(AI.providerStatus()));
 
-app.post("/api/auth", (req, res) => {
-  const email = String(req.body?.email || "").toLowerCase().trim();
-  if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
-  res.json({ user: publicUser(getUser(email)) });
+
+app.post("/api/register", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    const password = String(req.body?.password || "");
+    const name = String(req.body?.name || "").trim().slice(0, 100);
+
+    if (!validEmail(email)) return fail(res, 400, "Enter a valid email.");
+    if (password.length < 10) return fail(res, 400, "Password must be at least 10 characters.");
+
+    if (await Store.findAccount(email)) return fail(res, 409, "An account with this email already exists.");
+
+    const account = await Store.createAccount({
+      email, name, passwordHash: hashPassword(password), period: new Date().toISOString().slice(0, 7)
+    });
+
+    const token = newToken();
+    await Store.createSession(hashToken(token), email);
+    setSessionCookie(res, token);
+
+    res.status(201).json({
+      user: publicUser({ ...account, plan: account.plan || "free" })
+    });
+  } catch (e) {
+    if (e?.code === "23505") return fail(res, 409, "An account with this email already exists.");
+    console.error("Registration failed:", e);
+    fail(res, 500, "Registration could not be completed.");
+  }
+});
+
+app.post("/api/login", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").toLowerCase().trim();
+    const password = String(req.body?.password || "");
+    if (!validEmail(email) || !password) return fail(res, 400, "Enter your email and password.");
+
+    const account = await Store.getCurrentAccount(email);
+    if (!account || !verifyPassword(password, account.passwordHash)) {
+      return fail(res, 401, "Incorrect email or password.");
+    }
+
+    const token = newToken();
+    await Store.createSession(hashToken(token), email);
+    setSessionCookie(res, token);
+
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Login failed:", e);
+    fail(res, 500, "Login could not be completed.");
+  }
+});
+
+app.get("/api/me", async (req, res) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return fail(res, 401, "Please sign in.");
+    const account = await Store.getCurrentAccount(email);
+    if (!account) return fail(res, 401, "Account not found.");
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Session check failed:", e);
+    fail(res, 500, "Could not check your session.");
+  }
+});
+
+app.post("/api/logout", async (req, res) => {
+  try {
+    const token = sessionToken(req);
+    if (token) await Store.deleteSession(hashToken(token));
+    clearSessionCookie(res);
+    res.json({ success: true });
+  } catch (e) {
+    console.error("Logout failed:", e);
+    clearSessionCookie(res);
+    fail(res, 500, "Logout could not be completed.");
+  }
+});
+
+app.post("/api/auth", async (req, res) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return fail(res, 401, "Please sign in.");
+    const account = await Store.getCurrentAccount(email);
+    if (!account) return fail(res, 401, "Account not found.");
+    res.json({ user: publicUser({ ...account, plan: account.plan || "free" }) });
+  } catch (e) {
+    console.error("Authentication check failed:", e);
+    fail(res, 500, "Could not check authentication.");
+  }
 });
 
 app.get("/api/plans", (req, res) => res.json({
@@ -176,8 +288,8 @@ app.get("/api/plans", (req, res) => res.json({
 app.post("/api/create-checkout", async (req, res) => {
   try {
     if (!stripe) return fail(res, 500, "Stripe is not configured.");
-    const email = String(req.body?.email || "").toLowerCase().trim();
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
     const priceId = req.body?.plan === "premium" ? process.env.STRIPE_PRICE_PREMIUM : process.env.STRIPE_PRICE_PRO;
     if (!priceId) return fail(res, 400, "Stripe Price ID missing.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
@@ -202,7 +314,8 @@ app.post("/api/billing-portal", async (req, res) => {
     if (!stripe) return fail(res, 503, "Billing is not configured yet.");
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const customer = getUser(email).stripeCustomer;
+    const account = await Store.getCurrentAccount(email);
+    const customer = account?.stripeCustomer;
     if (!customer) return fail(res, 400, "No subscription found for this email yet.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
     const session = await stripe.billingPortal.sessions.create({ customer, return_url: `${origin}/#plans` });
@@ -248,20 +361,33 @@ const generators={
 };
 
 
-const GEN_SYSTEM = `You are Richard AI Studio, an expert teacher and curriculum designer.
+const GEN_SYSTEM = `You are Richard AI Studio, a senior teacher, curriculum specialist, assessment designer and professional educational publisher.
 
-Produce accurate, complete, classroom-ready educational materials.
+NON-NEGOTIABLE QUALITY STANDARD:
+Create a finished, publication-quality teaching resource that a teacher can use immediately. Do not return a rough draft, generic notes, an outline in place of the requested resource, filler text, or explanations about what could be created. Follow the teacher's exact request first. Never change the requested resource type. Preserve every stated requirement, including grade, subject, topic, curriculum, language, quantity, duration, difficulty, audience, page/slide count, activities, and answer-key instructions. If requirements conflict, prioritise the most explicit and most recent instruction. If a detail is missing, make a sensible age-appropriate choice without inventing official curriculum standards.
+
+PROFESSIONAL PRESENTATION:
+Use a clear title and logical section hierarchy. Keep headings consistent, paragraphs concise, instructions easy to scan, tables aligned and readable, and numbering consistent. Use clean classroom-ready wording, correct spelling and grammar, accurate terminology, meaningful examples, and appropriate white space. Avoid repeated content, vague directions, clutter, decorative symbols, and unnecessary introductions. Make every activity actionable: state what learners do, what the teacher does when relevant, and what materials are needed. Use age-appropriate language and progressively varied challenge.
+
+RESOURCE-SPECIFIC COMPLETION:
+A worksheet must be a printable student sheet with name/date fields, clear instructions, varied topic-specific questions, adequate response space cues, and a separate answer key when requested or appropriate.
+A lesson plan or DLP must include measurable objectives, success criteria, resources, timed teaching stages, teacher and learner actions, guided and independent practice, differentiation, assessment, closure and follow-up.
+A PowerPoint must be a genuine slide-by-slide presentation, not an essay: concise on-slide content, logical sequence, examples, interaction, recap, and useful speaker notes.
+Student notes must teach the topic fully with definitions, explanations, worked examples where relevant, and a concise recap.
+Flashcards must have distinct front/back content and a useful visual idea on each card.
+Quizzes and question papers must have unambiguous questions, balanced difficulty, clear marks where relevant, and a checked answer key.
+For any other requested resource, provide all components normally needed to use it in class.
+
+ACCURACY REVIEW:
+Ensure every question has enough information to answer, answer keys match the questions, examples are correct, numbering and counts match the request, terminology is consistent, and material suits the specified grade. Do not claim curriculum alignment beyond what is supported by the supplied information.
 
 VISUAL INSTRUCTIONS:
-For lesson plans, DLPs, notes, worksheets, ebooks, stories, reading passages, ESL activities, games and projects, include 2-4 clearly written VISUAL PROMPT: lines where illustrations would improve learning.
-
+For lesson plans, DLPs, notes, worksheets, ebooks, stories, reading passages, ESL activities, games and projects, include 2-4 clearly written VISUAL PROMPT: lines where illustrations genuinely improve learning.
 For PowerPoint slides, include one Image prompt: line for every slide.
-
 For flashcards, include one Image prompt: line for every card.
+Every visual must directly teach the exact topic, be age-appropriate, and match the surrounding content. Specify labels and essential details for diagrams. Avoid unrelated decoration. Never claim a picture has been generated when only a written prompt has been provided.
 
-Visual prompts must be directly and specifically related to the exact subject and topic requested by the teacher. Use the selected grade level to determine visual complexity. Every illustration must teach or explain a concept from the generated material. Never use unrelated examples, generic daily routines, or images from another topic. Check that every visual prompt matches the lesson content before responding. Avoid unnecessary decorative images. Never claim an image has been generated when only a prompt has been provided.
-
-Keep all written content accurate, useful and suitable for the specified grade.`;
+Return only the finished requested resource content. Do not include process commentary or claim that quality checks were performed.`;
 const CHAT_SYSTEM = "You are Richard AI Studio, a helpful AI teaching assistant for teachers. Answer clearly and helpfully. You can discuss lesson planning, classroom management, assessments, ESL activities, games, subjects, and educational resources. When a file is provided, analyze it accurately and answer questions about it. Do not invent facts that are not supported by an uploaded file.";
 
 // Outputs that get a teaching-video prompt (a VIDEO PROMPT: line the teacher can turn into an AI video).
@@ -327,8 +453,9 @@ async function mapLimit(items, limit, fn) {
 app.post("/api/generate", async (req, res) => {
   try {
     const email = emailOf(req);
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     const generator = generators[req.body.type];
     if (!generator) return fail(res, 400, "Unknown generator.");
@@ -339,7 +466,8 @@ app.post("/api/generate", async (req, res) => {
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
-   if (user.plan === "free") user.usage++;
+    if (user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
     res.json({ result: text, provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -347,6 +475,16 @@ app.post("/api/generate", async (req, res) => {
   }
 });
 
+
+// Zero-cost, self-contained SVG illustrations; no external image service or API key required.
+function fallbackIllustration(prompt) {
+  const title = String(prompt || "Classroom visual").replace(/[&<>"]/g, "").split(/[.!?]/)[0].slice(0, 72) || "Classroom visual";
+  const street = /street|banyan|dog|school bag|rahul|india|people.*animals/i.test(prompt);
+  const svg = street
+    ? '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><rect width="900" height="600" rx="24" fill="#eaf6ff"/><rect y="390" width="900" height="210" fill="#e7d7b8"/><rect y="300" width="900" height="95" fill="#f6c77b"/><rect x="30" y="190" width="180" height="200" fill="#f2a65a"/><path d="M20 195L120 125L220 195Z" fill="#b94f42"/><rect x="55" y="230" width="42" height="55" fill="#bde5f5"/><rect x="145" y="230" width="42" height="55" fill="#bde5f5"/><path d="M655 390V195" stroke="#80502c" stroke-width="28"/><path d="M660 210C560 185 555 95 640 90C650 15 785 30 785 105C875 110 865 225 775 225C745 275 670 260 660 210Z" fill="#3b9b58"/><circle cx="355" cy="245" r="35" fill="#9b5b36"/><path d="M320 285Q355 265 390 285L405 390H305Z" fill="#e34f63"/><path d="M325 385L315 455M385 385L398 455" stroke="#334155" stroke-width="20" stroke-linecap="round"/><path d="M470 420Q485 380 525 400L555 425L540 450H485Z" fill="#b77945"/><circle cx="535" cy="400" r="23" fill="#b77945"/><path d="M540 380L550 360L560 390" fill="#8d5836"/><rect x="405" y="310" width="58" height="72" rx="12" fill="#2878c8"/><path d="M418 310Q434 285 450 310" fill="none" stroke="#174d87" stroke-width="8"/><rect x="24" y="24" width="852" height="55" rx="14" fill="#fff"/><text x="48" y="59" font-family="Arial" font-size="24" font-weight="bold" fill="#17324d">' + title + '</text><g font-family="Arial" font-size="20" font-weight="bold" fill="#17324d" stroke="#334155" stroke-width="3"><path d="M350 205L290 130H245M540 385L570 300H600M435 310L475 250H510M700 130L780 55H825" fill="none"/><rect x="130" y="100" width="135" height="42" rx="10" fill="#fff"/><text x="147" y="128" stroke="none">Person</text><rect x="565" y="255" width="105" height="42" rx="10" fill="#fff"/><text x="582" y="283" stroke="none">Animal</text><rect x="470" y="205" width="125" height="42" rx="10" fill="#fff"/><text x="488" y="233" stroke="none">Thing</text><rect x="760" y="25" width="110" height="42" rx="10" fill="#fff"/><text x="777" y="53" stroke="none">Place</text></g><text x="35" y="555" font-family="Arial" font-size="17" fill="#334155">Boy • dog • school bag • banyan tree • street</text></svg>'
+    : '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><rect width="900" height="600" rx="24" fill="#f0f6ff"/><rect x="30" y="28" width="840" height="70" rx="16" fill="#fff"/><text x="60" y="72" font-family="Arial" font-size="27" font-weight="bold" fill="#243b70">' + title + '</text><circle cx="450" cy="300" r="118" fill="#dbeafe" stroke="#4778c7" stroke-width="6"/><text x="450" y="290" text-anchor="middle" font-family="Arial" font-size="27" font-weight="bold" fill="#1e3a8a">LEARN</text><text x="450" y="330" text-anchor="middle" font-family="Arial" font-size="18" fill="#334155">Explore the key idea</text><g font-family="Arial" text-anchor="middle" font-size="22" font-weight="bold" fill="#24446e"><rect x="90" y="190" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="180" y="250">Understand</text><rect x="630" y="190" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="720" y="250">Examples</text><rect x="90" y="390" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="180" y="450">Practise</text><rect x="630" y="390" width="180" height="105" rx="18" fill="#fff" stroke="#7c9bd2" stroke-width="3"/><text x="720" y="450">Remember</text></g><g stroke="#4778c7" stroke-width="5" fill="none"><path d="M330 260L270 245M570 260L630 245M330 365L270 430M570 365L630 430"/></g></svg>';
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
 
 // ---------- one prompt -> only the outputs the teacher asks for ----------
 const ROUTE_TYPES = {
@@ -430,7 +568,8 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     const prompt = String(req.body.prompt || "").trim().slice(0, 3000);
 
     // Read the uploads into memory, then delete the temporary copies.
@@ -455,8 +594,21 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
     const routed = parseRouterJson(await AI.generateText({
       provider, system: ROUTER_SYSTEM, messages: [{ role: "user", text: request, files: attachments }], maxTokens: 512
     }));
+    // Explicit material names in the teacher's own prompt take priority over
+    // the AI router, so a worksheet request cannot silently become a lesson plan.
+    const explicitTypes = [];
+    const addIf = (re, type) => { if (re.test(request) && generators[type]) explicitTypes.push(type); };
+    addIf(/\\bworksheets?\\b/i, "worksheet");
+    addIf(/\\b(?:pptx?|power\\s*points?|slide\\s*decks?)\\b/i, "slides");
+    addIf(/\\b(?:lesson\\s*plans?|teaching\\s*plans?)\\b/i, "lesson-plan");
+    addIf(/\\bDLPs?\\b/i, "dlp");
+    addIf(/\\bflash\\s*cards?\\b/i, "flashcards");
+    addIf(/\\bquizzes?\\b/i, "quiz");
+    addIf(/\\bquestion\\s*papers?|test\\s*papers?\\b/i, "question-paper");
+    addIf(/\\b(?:student\\s*)?notes\\b/i, "notes");
+    addIf(/\\brubrics?\\b/i, "rubric");
     const requested = Array.isArray(routed?.types) ? routed.types.filter(t => generators[t]) : [];
-    let types = [...new Set(requested)].slice(0, 4);
+    let types = [...new Set(explicitTypes.length ? explicitTypes : requested)].slice(0, 4);
     if (!types.length) types = ["lesson-plan"];
 
     // 2. Respect the free monthly limit, one generation per output.
@@ -481,34 +633,46 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       const raw = await AI.generateText({
         provider,
         system: GEN_SYSTEM,
-        messages: [{ role: "user", text: `${sourceNote}${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
+        messages: [{ role: "user", text: `${sourceNote}TEACHER'S EXACT REQUEST (follow every instruction):\n${request}\n\nCreate the requested ${ROUTE_TYPES[type]} as a complete, classroom-ready resource. Do not substitute another resource type. Preserve the requested topic, grade, subject, curriculum, quantity, difficulty, layout, activities and any other constraints. If a detail is not specified, make a sensible age-appropriate choice.\n\nResource structure:\n${generators[type](d)}${curriculumContext(d, type)}`, files: attachments }],
         maxTokens: 8192
       });
       if (user.plan === "free") user.usage++;
       return { type, label: ROUTE_TYPES[type], result: cleanGeneratedText(raw) };
     });
 
-    // Pictures: up to 3 classroom visuals taken from the picture ideas in the results.
+    // mapLimit records individual failures as null; stop cleanly before processing visuals.
+    if (results.some(r => !r || !r.result)) {
+      cleanupUploads(uploaded);
+      return fail(res, 503, "Gemini is temporarily busy. Please wait a minute and try Create materials again.");
+    }
+
+    // Generate real topic-specific images for the requested materials. Never substitute a generic SVG.
     let images = [];
     let imageError = "";
     if (String(req.body.illustrations || "") === "1") {
-      if (user.plan === "free" && user.usage >= plans.free.monthlyLimit) {
-        imageError = "Pictures were not made because the free monthly limit is reached.";
-      } else if (!AI.gemini) {
-        imageError = "Pictures need GEMINI_API_KEY to be set on the server.";
+      if (!AI.gemini) {
+        imageError = "Materials were created, but real illustrations need GEMINI_API_KEY on the server.";
       } else {
-        const prompts = results.flatMap(r => (r.result ? visualPrompts(r.result) : [])).slice(0, 3);
-        if (!prompts.length) {
-          imageError = "No picture ideas were found in the results.";
-        } else {
-          const made = await mapLimit(prompts, 3, p => AI.generateImage(pictureRequest(p)));
-          images = prompts.map((prompt, i) => ({ prompt, imageUrl: made[i] || null })).filter(x => x.imageUrl);
-          if (!images.length) imageError = "Pictures could not be created. Check that GEMINI_API_KEY has image generation enabled.";
-          else if (user.plan === "free") user.usage++;
-        }
+        const visualJobs = results.slice(0, 3).map(item => {
+          const prompts = visualPrompts(item.result);
+          const prompt = (prompts[0] || `A colorful, child-friendly educational illustration explaining ${d.topic} for ${d.grade} students; resource: ${item.label}.`).slice(0, 900);
+          return { item, prompt };
+        });
+        const generated = await mapLimit(visualJobs, 2, async job => {
+          try { return await AI.generateImage(pictureRequest(job.prompt)); }
+          catch (error) { console.error("Smart material illustration failed:", error); return null; }
+        });
+        visualJobs.forEach((job, index) => {
+          job.item.images = generated[index] ? [{ prompt: job.prompt, imageUrl: generated[index], kind: "illustration" }] : [];
+          images.push(...job.item.images);
+        });
+        const made = images.length;
+        if (!made) imageError = "Materials were created, but no real illustrations were returned. Check the Gemini image model, API quota and billing. No placeholder pictures were inserted.";
+        else if (made < visualJobs.length) imageError = `${made} of ${visualJobs.length} requested illustrations were generated. Missing pictures were not replaced with placeholders.`;
       }
     }
 
+    await Store.updateAccount(user);
     res.json({
       images,
       imageError,
@@ -596,7 +760,8 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
       return fail(res, 400, "Type a message or upload a file.");
     }
 
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
+    if (!user) { cleanupUploads(files); return fail(res, 401, "Account not found. Please sign in again."); }
 
     if (user.chatUsage >= plans[user.plan].chatLimit) {
       cleanupUploads(files);
@@ -632,6 +797,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     });
 
     user.chatUsage++;
+    await Store.updateAccount(user);
     cleanupUploads(files);
 
     res.json({
@@ -673,7 +839,7 @@ function wordRunsFor(text, extra = {}) {
   return [new TextRun({ text, ...extra })];
 }
 
-function buildDocx(title, content) {
+function buildDocx(title, content, images = []) {
   const children = [new Paragraph({ text: title || "Document", heading: HeadingLevel.TITLE, spacing: { after: 240 } })];
   for (const b of parseBlocks(content)) {
     if (b.type === "heading") {
@@ -698,6 +864,28 @@ function buildDocx(title, content) {
       children.push(new Paragraph({ children: wordRunsFor(b.text), spacing: { after: 120 } }));
     }
   }
+  const validImages = (Array.isArray(images) ? images : []).slice(0, 4);
+  validImages.forEach((dataUrl, index) => {
+    const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/);
+    if (!match) return;
+    try {
+      const type = match[1] === "jpeg" ? "jpg" : match[1];
+      children.push(new Paragraph({
+        text: index === 0 ? "Lesson Visuals" : "",
+        heading: index === 0 ? HeadingLevel.HEADING_2 : undefined,
+        spacing: { before: 240, after: 120 }
+      }));
+      children.push(new Paragraph({
+        children: [new ImageRun({
+          data: Buffer.from(match[2], "base64"),
+          transformation: { width: 520, height: 340 },
+          type
+        })],
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 180 }
+      }));
+    } catch (error) { console.warn("Skipping invalid Word image", error.message); }
+  });
   return new Document({
     creator: "Richard AI Studio",
     title: title || "Document",
@@ -710,7 +898,7 @@ app.post("/api/generate-docx", async (req, res) => {
   try {
     const content = requireContent(req, res); if (!content) return;
     const name = `${sanitizeName(req.body.title)}-${stamp()}.docx`;
-    const buffer = await Packer.toBuffer(buildDocx(req.body.title, content));
+    const buffer = await Packer.toBuffer(buildDocx(req.body.title, content, req.body.images));
     fs.writeFileSync(path.join(DOWNLOADS, name), buffer);
     res.json({ downloadUrl: downloadUrl(name) });
   } catch (e) {
@@ -977,7 +1165,8 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const cards = (Array.isArray(req.body.flashcards) ? req.body.flashcards : []).slice(0, 12);
@@ -986,6 +1175,7 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
       `Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`
     ));
     if (images.some(Boolean) && user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
     res.json({ images: cards.map((c, i) => ({ index: i, front: c.front, imageUrl: images[i] || null })), usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -996,23 +1186,40 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
 app.post("/api/generate-lesson-visuals", async (req, res) => {
   try {
     const email = emailOf(req);
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
-    if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
-    const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
-    if (!prompts.length) return fail(res, 400, "No visual prompts found in this lesson plan.");
-    const urls = await mapLimit(prompts, 4, p => AI.generateImage(pictureRequest(p)));
-    // Keep one entry per prompt, in order, so the client can match each picture to its slide.
-    const images = prompts.map((prompt, i) => ({ prompt, imageUrl: urls[i] || null }));
-    if (!images.some(i => i.imageUrl)) {
-      return fail(res, 502, "Pictures could not be created. Check that GEMINI_API_KEY is set on the server and that image generation is enabled for it.");
-    }
+    if (!AI.gemini) return fail(res, 503, "Real lesson illustrations need GEMINI_API_KEY on the server.");
+    const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : [])
+      .slice(0, 4).map(p => String(p).trim().slice(0, 900)).filter(p => p.length > 12);
+    if (!prompts.length) return fail(res, 400, "No usable visual prompts found in this lesson plan.");
+    const generated = await mapLimit(prompts, 2, async prompt => {
+      try { return await AI.generateImage(pictureRequest(prompt)); }
+      catch (error) {
+        console.error("Lesson illustration generation failed:", error);
+        return null;
+      }
+    });
+    const images = prompts.map((prompt, index) => ({
+      prompt,
+      imageUrl: generated[index] || null,
+      kind: "illustration"
+    }));
+    const pictures = images.filter(item => item.imageUrl).length;
+    if (!pictures) return fail(res, 502, "No real illustrations were generated. Check the Gemini image model, API quota and billing, then try again.");
     if (user.plan === "free") user.usage++;
-    res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
+    await Store.updateAccount(user);
+    res.json({
+      images,
+      pictures,
+      note: pictures < prompts.length ? `${pictures} of ${prompts.length} illustrations were generated. Missing images are shown as unavailable, not replaced with placeholders.` : "",
+      usage: user.usage,
+      limit: plans[user.plan].monthlyLimit
+    });
   } catch (e) {
-    console.error(e);
-    fail(res, 500, "Could not generate lesson visuals.");
+    console.error("Lesson visual generation request failed:", e);
+    fail(res, 500, pictureErrorMessage(e));
   }
 });
 
@@ -1034,7 +1241,8 @@ app.post("/api/generate-video", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (user.videoUsage >= plans[user.plan].videoLimit) {
       return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
     }
@@ -1049,6 +1257,7 @@ app.post("/api/generate-video", async (req, res) => {
       return fail(res, 502, videoErrorMessage(e));
     }
     user.videoUsage = (user.videoUsage || 0) + 1;
+    await Store.updateAccount(user);
     const id = crypto.randomBytes(12).toString("hex");
     videoJobs.set(id, { email, op, videoUrl: null, error: null, misses: 0, created: Date.now() });
     res.json({ jobId: id, message: "Video generation started. This can take a few minutes." });
@@ -1118,6 +1327,17 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 // ---------- startup ----------
+// Generated files are private to signed-in users; do not expose the downloads folder publicly.
+app.use("/downloads", async (req, res, next) => {
+  try {
+    const email = await authenticatedEmail(req);
+    if (!email) return res.status(401).json({ error: "Please sign in to access this file." });
+    next();
+  } catch (error) {
+    console.error("Download authorization failed:", error.message);
+    res.status(503).json({ error: "File access is temporarily unavailable." });
+  }
+});
 app.use("/downloads", express.static(DOWNLOADS, { maxAge: "1h" }));
 app.use((req, res) => {
   // Browsers get a readable page with links; API calls keep getting JSON.
@@ -1127,6 +1347,8 @@ app.use((req, res) => {
 <h1>Page not found</h1><p>The address <code>${req.path.replace(/[<>&"]/g, "")}</code> does not exist.</p>
 <p><a href="/">Studio home</a> · <a href="/chat.html">AI chat</a></p></body>`);
 });
+
+await Store.initStore();
 
 const PORT = process.env.PORT || 10000;
 const server = app.listen(PORT, "0.0.0.0", () => {

@@ -1,0 +1,18 @@
+/* Shared light/dark theme for Richard AI Studio */
+:root{color-scheme:light;--app-bg:#f5f7fb;--surface:#fff;--surface-2:#eef2f8;--text:#172033;--text-muted:#64748b;--border:#dfe5ef;--accent:#3157d5;--accent-soft:#eaf0ff;--shadow-app:0 8px 28px rgba(25,42,75,.07)}
+html[data-theme="dark"]{color-scheme:dark;--app-bg:#0b1020;--surface:#131b2d;--surface-2:#1b263b;--text:#e8edf7;--text-muted:#a4b0c4;--border:#2b3850;--accent:#8ba8ff;--accent-soft:#202f52;--shadow-app:0 10px 30px rgba(0,0,0,.22)}
+html[data-theme="dark"] body{background:var(--app-bg)!important;color:var(--text)!important}
+html[data-theme="dark"] .topnav,html[data-theme="dark"] .navlinks{background:rgba(15,23,42,.94)!important;border-color:var(--border)!important}
+html[data-theme="dark"] .topnav a,html[data-theme="dark"] .navlinks a{color:var(--text)!important}
+html[data-theme="dark"] .section,html[data-theme="dark"] .card,html[data-theme="dark"] .account-card,html[data-theme="dark"] .workspace,html[data-theme="dark"] .step,html[data-theme="dark"] .output-card,html[data-theme="dark"] .cur-card,html[data-theme="dark"] #messages,html[data-theme="dark"] .rd-card{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4,html[data-theme="dark"] strong,html[data-theme="dark"] label{color:var(--text)!important}
+html[data-theme="dark"] p,html[data-theme="dark"] .muted,html[data-theme="dark"] .small,html[data-theme="dark"] .tools-note,html[data-theme="dark"] .rd-card small{color:var(--text-muted)!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .feature,html[data-theme="dark"] .rd-footer{background:var(--surface-2)!important;color:var(--text)!important;border-color:var(--border)!important}
+html[data-theme="dark"] .assistant{background:#1b263b!important;color:var(--text)!important}
+html[data-theme="dark"] .user{background:#243a66!important;color:#f3f6ff!important}
+html[data-theme="dark"] .footer{background:#080d18!important}
+html[data-theme="dark"] .section-head h2,html[data-theme="dark"] .section h2{color:var(--text)!important}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font:600 13px inherit;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--accent);transform:translateY(-1px)}
+@media(max-width:600px){.theme-toggle{padding:7px 10px;font-size:12px}}

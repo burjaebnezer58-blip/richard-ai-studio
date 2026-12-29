@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Tutor · Richard AI Studio</title>
+<link rel="stylesheet" href="/modern-studio.css"><link rel="stylesheet" href="/theme.css">
+<style>
+body{margin:0;background:var(--app-bg);color:var(--text)}.vt-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px max(20px,calc((100vw - 1120px)/2));background:var(--surface);border-bottom:1px solid var(--border)}
+.vt-top a{color:var(--text);text-decoration:none;font-weight:700}.vt-nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.vt-main{max-width:1120px;margin:32px auto;padding:0 20px 54px}.vt-heading{text-align:center;margin:10px auto 28px;max-width:720px}.vt-heading h1{font-size:clamp(30px,4vw,44px);margin:8px 0}.vt-heading p{color:var(--text-muted);line-height:1.7}
+.vt-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:stretch}.vt-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow-app)}
+.vt-controls{text-align:center;display:flex;flex-direction:column;align-items:stretch;gap:12px}.vt-mic{width:116px;height:116px;align-self:center;border-radius:50%;font-size:42px;background:linear-gradient(135deg,#3157d5,#7856d8);box-shadow:0 12px 30px rgba(49,87,213,.22);cursor:pointer}.vt-mic.listening{background:linear-gradient(135deg,#dc4545,#f08a36);animation:vtpulse 1.15s infinite}
+@keyframes vtpulse{50%{transform:scale(1.05)}}.vt-controls label{font-size:13px;font-weight:650;text-align:left;color:var(--text-muted)}.vt-controls select{width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text)}
+.vt-status{min-height:44px;padding:11px;border-radius:10px;background:var(--surface-2);color:var(--text-muted);font-size:13px;text-align:left}.vt-status.error{background:#fff0f0;color:#9b2525}.vt-status.good{background:#eaf8ef;color:#176b38}
+.vt-chat{display:flex;flex-direction:column;min-height:530px}.vt-thread{flex:1;min-height:380px;max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 14px}
+.vt-bubble{max-width:86%;padding:12px 15px;border-radius:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.vt-bubble.user{align-self:flex-end;background:#3157d5;color:white}.vt-bubble.ai{align-self:flex-start;background:var(--surface-2);color:var(--text)}
+.vt-empty{margin:auto;text-align:center;max-width:390px;color:var(--text-muted);line-height:1.65}.vt-empty strong{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+.vt-composer{display:flex;gap:9px;border-top:1px solid var(--border);padding-top:14px}.vt-composer input{min-width:0;flex:1;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font:inherit}.vt-composer button{padding:0 20px}
+.vt-options{display:flex;gap:14px;flex-wrap:wrap;align-items:center;color:var(--text-muted);font-size:13px}.vt-options label{display:flex;gap:7px;align-items:center}
+@media(max-width:780px){.vt-layout{grid-template-columns:1fr}.vt-chat{min-height:460px}.vt-thread{min-height:280px}.vt-top{align-items:flex-start;flex-direction:column}}
+</style></head><body>
+<header class="vt-top"><a href="/">✦ Richard AI Studio</a><nav class="vt-nav"><a href="/">Create</a><a href="/global-curriculum.html">Global curriculum</a><a href="/chat.html">AI Chat</a><a href="/plans.html">Plans</a></nav></header>
+<main class="vt-main"><section class="vt-heading"><span style="color:var(--accent);font-size:12px;font-weight:800;letter-spacing:1.4px">SPEAK · LEARN · CREATE</span><h1>Voice Tutor</h1><p>Speak your question or type it. The tutor uses your signed-in Richard AI Studio account, and can read its answers aloud. Browser speech input availability depends on your browser and device.</p></section>
+<div class="vt-layout">
+<aside class="vt-card vt-controls"><h2 style="font-size:20px">Talk to your tutor</h2><p style="font-size:13px;color:var(--text-muted)">Tap the microphone to start or stop listening.</p>
+<button id="micBtn" class="vt-mic" type="button" aria-label="Start microphone">🎙️</button><strong id="micLabel">Microphone is off</strong>
+<label for="speechLang">Speech recognition language</label><select id="speechLang"><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="en-IN">English (India)</option><option value="ar-QA">Arabic (Qatar)</option><option value="hi-IN">Hindi</option></select>
+<div class="vt-options"><label><input type="checkbox" id="speakReplies" checked> Read answers aloud</label></div>
+<div id="status" class="vt-status" role="status">Checking your sign-in…</div><a href="/" style="font-size:13px">Return to Studio to sign in</a></aside>
+<section class="vt-card vt-chat"><div class="vt-thread" id="thread" aria-live="polite"><div class="vt-empty" id="empty"><strong>Welcome to your Voice Tutor</strong>Try asking: “Create three speaking activities for Grade 4 about healthy habits.”</div></div>
+<form id="composer" class="vt-composer"><input id="message" type="text" maxlength="4000" placeholder="Type your question…" autocomplete="off"><button type="submit" id="sendBtn">Send</button></form></section>
+</div></main>
+<script src="/theme.js" defer></script><script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+let signedIn=false,user=null,recognition=null,listening=false,busy=false;
+const history=[];
+function setStatus(msg,kind=''){const el=$('status');el.textContent=msg;el.className='vt-status '+kind;}
+function bubble(role,text){$('empty')?.remove();const el=document.createElement('div');el.className='vt-bubble '+role;el.textContent=text;$('thread').appendChild(el);$('thread').scrollTop=$('thread').scrollHeight;}
+function stopListening(){if(recognition){try{recognition.stop();}catch(_){}}listening=false;$('micBtn').classList.remove('listening');$('micLabel').textContent='Microphone is off';$('micBtn').setAttribute('aria-label','Start microphone');}
+function speak(text){if(!$('speakReplies').checked||!('speechSynthesis'in window))return;speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=$('speechLang').value;speechSynthesis.speak(utterance);}
+async function checkSession(){try{const r=await fetch('/api/auth',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});const j=await r.json().catch(()=>({}));if(!r.ok||!j.user){signedIn=false;setStatus('Please sign in on the Studio page before using Voice Tutor.','error');return;}signedIn=true;user=j.user;setStatus('Signed in as '+user.email+' · '+(user.plan||'Free')+' plan','good');}catch(_){setStatus('Could not check your account. Please refresh the page.','error');}}
+async function ask(text){if(!signedIn){setStatus('Please sign in on the Studio page first.','error');return;}if(busy)return;busy=true;$('sendBtn').disabled=true;bubble('user',text);history.push({role:'user',text});setStatus('Tutor is thinking…');
+try{const form=new FormData();form.append('message',text);form.append('history',JSON.stringify(history.slice(-10,-1)));const r=await fetch('/api/chat',{method:'POST',credentials:'same-origin',body:form});const j=await r.json().catch(()=>({}));if(!r.ok){setStatus(j.error||'The tutor could not respond. Please try again.','error');return;}const reply=String(j.reply||'I could not create a response. Please try again.');bubble('ai',reply);history.push({role:'assistant',text:reply});speak(reply);setStatus('Ready for your next question.','good');}catch(_){setStatus('Connection problem. Please check your internet and try again.','error');}finally{busy=false;$('sendBtn').disabled=false;}}
+$('composer').addEventListener('submit',e=>{e.preventDefault();const text=$('message').value.trim();if(!text)return;$('message').value='';ask(text);});
+function startListening(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){setStatus('Speech recognition is not supported in this browser. You can still type and hear replies.','error');return;}if(!signedIn){setStatus('Please sign in on the Studio page first.','error');return;}recognition=new SR();recognition.lang=$('speechLang').value;recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{listening=true;$('micBtn').classList.add('listening');$('micLabel').textContent='Listening… tap to stop';$('micBtn').setAttribute('aria-label','Stop microphone');setStatus('Listening. Speak clearly.');};recognition.onresult=e=>{const text=e.results?.[0]?.[0]?.transcript?.trim();if(text)ask(text);};recognition.onerror=e=>{setStatus(e.error==='not-allowed'?'Microphone permission was denied. Allow microphone access in your browser.':'Speech recognition error: '+e.error,'error');};recognition.onend=()=>{listening=false;$('micBtn').classList.remove('listening');$('micLabel').textContent='Microphone is off';$('micBtn').setAttribute('aria-label','Start microphone');};try{recognition.start();}catch(_){setStatus('Microphone could not start. Please try again.','error');}}
+$('micBtn').addEventListener('click',()=>listening?stopListening():startListening());
+$('speechLang').addEventListener('change',()=>{if(listening){stopListening();setStatus('Language changed. Tap the microphone to listen again.');}});
+window.addEventListener('beforeunload',()=>{stopListening();if('speechSynthesis'in window)speechSynthesis.cancel();});
+checkSession();
+})();
+</script></body></html>

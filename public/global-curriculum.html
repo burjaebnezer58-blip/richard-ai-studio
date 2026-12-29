@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Curriculum · Richard AI Studio</title>
+<link rel="stylesheet" href="/modern-studio.css"><link rel="stylesheet" href="/theme.css">
+<style>
+body{margin:0;background:var(--app-bg);color:var(--text)}.gc-top{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px max(20px,calc((100vw - 1180px)/2));background:var(--surface);border-bottom:1px solid var(--border)}
+.gc-top a{color:var(--text);text-decoration:none;font-weight:700}.gc-nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.gc-main{max-width:1180px;margin:0 auto;padding:34px 22px 60px}
+.gc-hero{text-align:center;max-width:800px;margin:20px auto 34px}.gc-eyebrow{color:var(--accent);font-weight:800;letter-spacing:1.6px;text-transform:uppercase;font-size:12px}.gc-hero h1{font-size:clamp(32px,5vw,52px);letter-spacing:-1.5px;margin:12px 0}.gc-hero p{color:var(--text-muted);line-height:1.7;font-size:16px}
+.gc-stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px}.gc-stat{padding:9px 14px;border:1px solid var(--border);border-radius:30px;background:var(--surface);font-size:13px;color:var(--text-muted)}
+.gc-section{margin:28px 0}.gc-section h2{font-size:23px;margin:0 0 8px}.gc-sub{color:var(--text-muted);margin:0 0 18px;line-height:1.6}
+.gc-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow-app)}
+.gc-tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.gc-tag{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);font-size:14px;line-height:1.45}
+.gc-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}.gc-search{flex:1;min-width:240px;padding:13px 15px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit}
+.gc-country-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.gc-country{border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden}.gc-country summary{padding:14px 16px;cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}.gc-country summary::-webkit-details-marker{display:none}.gc-country summary:after{content:'+';color:var(--accent);font-size:18px}.gc-country[open] summary:after{content:'−'}
+.gc-country-body{padding:0 16px 15px;color:var(--text-muted);font-size:13px;line-height:1.65}.gc-country-body ul{margin:4px 0;padding-left:18px}.gc-use{display:inline-flex;margin-top:10px;padding:8px 11px;border:0;border-radius:9px;background:var(--accent);color:white;text-decoration:none;font-size:12px;font-weight:750}.gc-use:hover{filter:brightness(1.08)}.gc-count{color:var(--text-muted);font-size:12px;font-weight:500}
+.gc-note{margin-top:26px;padding:16px 18px;background:var(--surface-2);border-radius:12px;color:var(--text-muted);font-size:13px;line-height:1.6}.gc-footer{text-align:center;padding:22px;color:var(--text-muted);font-size:13px;border-top:1px solid var(--border)}
+@media(max-width:650px){.gc-top{align-items:flex-start;flex-direction:column}.gc-main{padding:24px 15px 45px}.gc-card{padding:16px}.gc-country-grid{grid-template-columns:1fr}}
+</style></head><body>
+<header class="gc-top"><a href="/">✦ Richard AI Studio</a><nav class="gc-nav"><a href="/">Create</a><a href="/plans.html">Plans</a><a href="/chat.html">AI Chat</a><a href="/voice.html">Voice Tutor</a></nav></header>
+<main class="gc-main">
+<section class="gc-hero"><span class="gc-eyebrow">Richard AI Studio · Global learning</span><h1>Global curriculum</h1><p>National and international syllabuses in one place. Choose a country's national system or an international programme. Every listed country is available in the AI Studio, and international programmes can be used anywhere.</p><div class="gc-stats"><span class="gc-stat" id="countryCount">Countries available</span><span class="gc-stat" id="namedCount">Named national systems</span><span class="gc-stat" id="systemCount">National syllabus options</span><span class="gc-stat" id="programmeCount">International programmes</span></div></section>
+<section class="gc-section"><h2>International programmes</h2><p class="gc-sub">These programmes and educational approaches can be selected for any country.</p><div class="gc-card"><div class="gc-tags" id="internationalList"></div><p class="gc-sub" style="margin:16px 0 0">Choose a programme to load it directly into the AI Studio.</p><div class="gc-tags" id="internationalActions"></div></div></section>
+<section class="gc-section"><h2>Countries with named systems</h2><p class="gc-sub">Select a country to view the named curriculum, board or examination system currently listed in the Richard AI Studio catalogue.</p><div class="gc-controls"><input class="gc-search" id="namedSearch" type="search" placeholder="Search countries or curriculum names…" aria-label="Search countries or curriculum names"><span class="gc-count" id="namedResults"></span></div><div class="gc-country-grid" id="namedCountries"></div></section>
+<section class="gc-section"><h2>Browse all countries</h2><p class="gc-sub">All countries in the catalogue are available. Countries without a named entry use the country's national curriculum option in the generator.</p><div class="gc-controls"><input class="gc-search" id="allSearch" type="search" placeholder="Search all countries…" aria-label="Search all countries"><span class="gc-count" id="allResults"></span></div><div class="gc-country-grid" id="allCountries"></div></section>
+<div class="gc-note">Curriculum and syllabus names are provided as a guide. Official curriculum requirements can change and may vary by region, school or examination board. Always verify generated teaching materials against the current official syllabus before classroom use.</div>
+</main><footer class="gc-footer">© <span id="year"></span> Richard AI Studio · <a href="/" style="color:inherit">Home</a> · <a href="/plans.html" style="color:inherit">Plans</a></footer>
+<script>
+// Richard AI Studio catalogue: countries, national curricula and international programmes.
+// Plain script (no modules) so both the studio page and the voice tutor can use window.STUDIO_CATALOG.
+// Board and syllabus names are given for orientation only. Teachers should confirm exact
+// standards and codes against the official syllabus, as the AI does.
+(function () {
+  const countries = [
+    "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
+    "Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan","Bolivia",
+    "Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia",
+    "Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo (Republic of the)",
+    "Congo (Democratic Republic of the)","Costa Rica","Côte d'Ivoire","Croatia","Cuba","Cyprus","Czechia","Denmark",
+    "Djibouti","Dominica","Dominican Republic","Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia",
+    "Eswatini","Ethiopia","Fiji","Finland","France","Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada",
+    "Guatemala","Guinea","Guinea-Bissau","Guyana","Haiti","Honduras","Hong Kong","Hungary","Iceland","India","Indonesia",
+    "Iran","Iraq","Ireland","Israel","Italy","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kuwait",
+    "Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg",
+    "Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico",
+    "Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia","Nauru","Nepal",
+    "Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway","Oman","Pakistan",
+    "Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania",
+    "Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino",
+    "São Tomé and Príncipe","Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia",
+    "Slovenia","Solomon Islands","Somalia","South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan",
+    "Suriname","Sweden","Switzerland","Syria","Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga",
+    "Trinidad and Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu","Uganda","Ukraine","United Arab Emirates",
+    "United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu","Vatican City","Venezuela","Vietnam","Yemen",
+    "Zambia","Zimbabwe"
+  ];
+
+  // Named national systems and boards. Countries not listed here get "<Country> national curriculum".
+  const national = {
+    "India": ["CBSE (India)", "NCERT (India)", "ICSE / CISCE (India)", "State board (India)", "NIOS (India)"],
+    "Pakistan": ["Pakistan national curriculum (Single National Curriculum)", "Provincial board (Pakistan)"],
+    "Bangladesh": ["NCTB curriculum (Bangladesh)"],
+    "Sri Lanka": ["National curriculum (Sri Lanka, NEC)"],
+    "Nepal": ["National curriculum (Nepal, CDC)"],
+    "Qatar": ["Qatar MoEHE curriculum"],
+    "United Arab Emirates": ["UAE Ministry of Education curriculum", "Abu Dhabi (ADEK) curriculum", "Dubai (KHDA) curriculum"],
+    "Saudi Arabia": ["Saudi national curriculum (Ministry of Education)"],
+    "Kuwait": ["Kuwait national curriculum"],
+    "Oman": ["Oman national curriculum"],
+    "Bahrain": ["Bahrain national curriculum"],
+    "Jordan": ["Jordan national curriculum"],
+    "Egypt": ["Egypt national curriculum"],
+    "Lebanon": ["Lebanon national curriculum"],
+    "Turkey": ["Turkish national curriculum (MEB)"],
+    "Singapore": ["Singapore MOE syllabus"],
+    "Malaysia": ["Malaysia KSSR / KSSM"],
+    "Indonesia": ["Indonesia Kurikulum Merdeka"],
+    "Philippines": ["Philippines K-12 (DepEd)"],
+    "Thailand": ["Thailand Basic Education Core Curriculum"],
+    "Vietnam": ["Vietnam General Education Curriculum 2018"],
+    "China": ["China national curriculum"],
+    "Japan": ["Japan Course of Study"],
+    "South Korea": ["South Korea 2022 revised curriculum"],
+    "Hong Kong": ["Hong Kong NSS / Key Learning Areas"],
+    "Taiwan": ["Taiwan 12-Year Basic Education guidelines"],
+    "Australia": ["Australian Curriculum (ACARA)", "NSW syllabus", "Victorian Curriculum (VCAA)", "Queensland curriculum (QCAA)"],
+    "New Zealand": ["New Zealand Curriculum", "NCEA (New Zealand)"],
+    "United Kingdom": ["England National Curriculum", "Scotland Curriculum for Excellence", "Wales Curriculum for Wales", "Northern Ireland CCEA"],
+    "Ireland": ["Ireland Junior Cycle / Senior Cycle (NCCA)"],
+    "France": ["France national programmes (programmes nationaux)"],
+    "Germany": ["Germany Länder curriculum (Lehrplan)"],
+    "Spain": ["Spain national curriculum (LOMLOE)"],
+    "Italy": ["Italy national guidelines (Indicazioni nazionali)"],
+    "Netherlands": ["Netherlands core objectives (kerndoelen)"],
+    "Finland": ["Finland national core curriculum"],
+    "Poland": ["Poland national core curriculum"],
+    "Sweden": ["Sweden national curriculum (Lgr22)"],
+    "Norway": ["Norway national curriculum (LK20)"],
+    "Denmark": ["Denmark national curriculum (Fælles Mål)"],
+    "Portugal": ["Portugal essential learning (Aprendizagens Essenciais)"],
+    "United States": ["US Common Core State Standards", "NGSS (US science)", "US state standards", "US Advanced Placement (AP)"],
+    "Canada": ["Ontario curriculum", "Alberta curriculum", "British Columbia curriculum", "Quebec curriculum", "Other Canadian provincial curriculum"],
+    "Mexico": ["Mexico national curriculum (SEP)"],
+    "Brazil": ["Brazil BNCC"],
+    "Argentina": ["Argentina national curriculum"],
+    "Chile": ["Chile Bases Curriculares"],
+    "Colombia": ["Colombia Estándares básicos"],
+    "Peru": ["Peru CNEB"],
+    "Nigeria": ["Nigeria NERDC curriculum", "WAEC / NECO exam syllabus"],
+    "Ghana": ["Ghana NaCCA curriculum", "WAEC exam syllabus"],
+    "Kenya": ["Kenya CBC (Competency Based Curriculum)"],
+    "South Africa": ["South Africa CAPS", "IEB (South Africa)"],
+    "Uganda": ["Uganda NCDC curriculum"],
+    "Tanzania": ["Tanzania NECTA curriculum"],
+    "Ethiopia": ["Ethiopia national curriculum"],
+    "Rwanda": ["Rwanda CBC"],
+    "Zambia": ["Zambia CDC curriculum"],
+    "Zimbabwe": ["ZIMSEC syllabus"]
+  };
+
+  // International programmes and approaches, available for any country.
+  const international = [
+    "IB Primary Years Programme (PYP)",
+    "IB Middle Years Programme (MYP)",
+    "IB Diploma Programme (DP)",
+    "IB Career-related Programme (CP)",
+    "Cambridge Early Years",
+    "Cambridge Primary",
+    "Cambridge Lower Secondary",
+    "Cambridge IGCSE",
+    "Cambridge AS & A Level",
+    "Edexcel IGCSE (UK)",
+    "Edexcel A Level (UK)",
+    "AQA GCSE (UK)",
+    "AQA A Level (UK)",
+    "OCR (UK)",
+    "International Primary Curriculum (IPC)",
+    "Montessori",
+    "Reggio Emilia approach",
+    "Waldorf (Steiner)",
+    "High/Scope",
+    "Forest School approach"
+  ];
+
+  // Curricula for one country: its own systems first, then the international programmes.
+  function curriculaFor(country) {
+    const own = national[country] || (country ? [country + " national curriculum"] : []);
+    return { national: own, international };
+  }
+
+  window.STUDIO_CATALOG = {
+    countries,
+    national,
+    international,
+    curriculaFor,
+    counts: {
+      countries: countries.length,
+      systems: Object.values(national).reduce((n, list) => n + list.length, 0) + international.length
+    }
+  };
+})();
+
+</script>
+<script src="/theme.js" defer></script>
+<script>
+(()=>{'use strict';
+const C=window.STUDIO_CATALOG;
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const $=id=>document.getElementById(id);
+$('countryCount').textContent=C.countries.length+' countries available';
+$('namedCount').textContent=Object.keys(C.national).length+' countries with named systems';
+$('systemCount').textContent=Object.values(C.national).reduce((n,x)=>n+x.length,0)+' named national syllabus options';
+$('programmeCount').textContent=C.international.length+' international programmes';
+$('year').textContent=new Date().getFullYear();
+$('internationalList').innerHTML=C.international.map(x=>'<div class="gc-tag">'+esc(x)+'</div>').join('');
+$('internationalActions').innerHTML=C.international.map(x=>'<a class="gc-use" href="/?country=United%20Kingdom&curriculum='+encodeURIComponent(x)+'">Use '+esc(x)+' in AI Studio →</a>').join('');
+const named=Object.keys(C.national).sort((a,b)=>a.localeCompare(b));
+function drawNamed(q=''){
+ const query=q.trim().toLocaleLowerCase();
+ const items=named.filter(country=>(country+' '+C.national[country].join(' ')).toLocaleLowerCase().includes(query));
+ $('namedCountries').innerHTML=items.map(country=>'<details class="gc-country"><summary>'+esc(country)+' <span class="gc-count">('+C.national[country].length+')</span></summary><div class="gc-country-body"><ul>'+C.national[country].map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></div></details>').join('')||'<p class="gc-sub">No matching named system found.</p>';
+ $('namedResults').textContent=items.length+' of '+named.length+' countries';
+}
+function drawAll(q=''){
+ const query=q.trim().toLocaleLowerCase();
+ const items=C.countries.filter(country=>country.toLocaleLowerCase().includes(query));
+ $('allCountries').innerHTML=items.map(country=>{const systems=C.national[country]||[country+' national curriculum'];return '<details class="gc-country"><summary>'+esc(country)+' <span class="gc-count">'+(C.national[country]?'Named system':'National curriculum')+'</span></summary><div class="gc-country-body">'+(C.national[country]?'<ul>'+systems.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'<p>'+esc(systems[0])+'</p>')+'<p>International programmes are also available.</p></div></details>';}).join('')||'<p class="gc-sub">No matching country found.</p>';
+ $('allResults').textContent=items.length+' of '+C.countries.length+' countries';
+}
+$('namedSearch').addEventListener('input',e=>drawNamed(e.target.value));
+$('allSearch').addEventListener('input',e=>drawAll(e.target.value));
+drawNamed();drawAll();
+})();
+</script></body></html>

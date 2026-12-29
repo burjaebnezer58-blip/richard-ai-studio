@@ -236,6 +236,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 </style>
   <link rel="stylesheet" href="/studio-pro.css">
 <link rel="stylesheet" href="/modern-studio.css">
+<link rel="stylesheet" href="/theme.css">
 </head>
 <body>
 
@@ -250,9 +251,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
     <nav class="navlinks" aria-label="Main">
       <a href="#studio" class="active">Create</a>
       <a href="#prompt">One prompt</a>
-      <a href="#video">Video</a>
-      <a href="#plans">Plans</a>
-      <a href="#curriculum">Curriculum</a>
+      <a href="/videos.html">Videos</a>
+      <a href="/plans.html">Plans</a>
+      <a href="/global-curriculum.html">Global curriculum</a>
       <a href="/chat.html">AI Chat</a>
       <a href="/voice.html">Voice Tutor</a>
     </nav>
@@ -271,7 +272,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
       <p class="lead">Lesson plans, DLPs, slides, worksheets, quizzes, flash cards, pictures and AI video, matched to national and international syllabuses.</p>
       <div class="hero-ctas">
         <a class="btn btn-amber" href="#studio">Start creating</a>
-        <a class="btn btn-ghost" href="#plans">View plans</a>
+        <a class="btn btn-ghost" href="/plans.html">View plans</a>
       </div>
       <div class="hero-stats">
         <div><b data-count="countries">0</b><span>countries</span></div>
@@ -284,11 +285,16 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
     <aside class="account-card" id="accountCard" aria-live="polite">
       <div id="signedOut">
         <h2>Sign in to start</h2>
-        <p class="muted small" style="margin-top:6px">Enter your email. Your plan, usage and curriculum choice are saved on this device.</p>
-        <label for="email">Email address</label>
-        <div class="signin-row">
-          <input id="email" type="email" autocomplete="email" placeholder="you@school.edu">
-          <button id="signInBtn" type="button">Continue</button>
+        <p class="muted small" style="margin-top:6px">Create your teacher account or sign in securely with your email and password.</p>
+        <label for="name">Your name (for new accounts)</label>
+        <input id="name" type="text" autocomplete="name" placeholder="Your name">
+        <label for="email" style="margin-top:10px">Email address</label>
+        <input id="email" type="email" autocomplete="email" placeholder="you@school.edu">
+        <label for="password" style="margin-top:10px">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="At least 10 characters">
+        <div class="signin-row" style="margin-top:12px">
+          <button id="signInBtn" type="button">Sign in</button>
+          <button id="registerBtn" type="button" class="btn-light" style="border:1px solid var(--line-2)">Create account</button>
         </div>
         <p id="authStatus" class="small" style="margin-top:10px;min-height:18px"></p>
       </div>
@@ -304,7 +310,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
         <div class="meter" id="meterVideo"></div>
         <div class="meter" id="meterChat"></div>
         <div class="signin-row" style="margin-top:18px">
-          <a class="btn btn-light btn-block" href="#plans">Upgrade plan</a>
+          <a class="btn btn-light btn-block" href="/plans.html">Upgrade plan</a>
           <button id="signOutBtn" type="button" class="btn-light" style="flex:0 0 auto;border:1px solid var(--line-2)">Sign out</button>
         </div>
       </div>
@@ -316,7 +322,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
   <div class="feature-strip">
     <a class="feature" href="#studio"><span class="ico" style="background:#4f46e5">📘</span><div><b>Lesson plans and DLPs</b><span>Timed procedures and objectives</span></div></a>
     <a class="feature" href="#prompt"><span class="ico" style="background:#7c3aed">✨</span><div><b>One prompt, many outputs</b><span>Describe it, attach files, get materials</span></div></a>
-    <a class="feature" href="#video"><span class="ico" style="background:#db2777">🎬</span><div><b>AI video</b><span>Short educational videos from a prompt</span></div></a>
+    <a class="feature" href="/videos.html"><span class="ico" style="background:#db2777">🎬</span><div><b>AI video studio</b><span>Create and download educational videos</span></div></a>
     <a class="feature" href="/voice.html"><span class="ico" style="background:#059669">🎙️</span><div><b>Voice tutor</b><span>Talk through a lesson idea</span></div></a>
   </div>
 </div>
@@ -432,9 +438,8 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
           <div class="chips" id="outputGrid" style="margin-top:10px"></div>
           <div class="two-col" style="margin-top:16px">
             <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoPictures" checked> Add pictures and illustrations to each item</label>
-            <label class="field-inline" style="margin-top:0"><input type="checkbox" id="autoVideo"> Also make a short AI video on this topic</label>
           </div>
-          <p class="tools-note">Pictures and videos count toward your monthly allowance.</p>
+          <p class="tools-note">Pictures count toward your monthly allowance. Videos are created separately on the Videos page.</p>
         </div>
 
       </div>
@@ -488,7 +493,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
         Attach files (optional): PDF, images, text, CSV, Excel (.xlsx). Up to 5 files, 20 MB each.
         <input id="smartFiles" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.xlsx">
       </div>
-      <label class="field-inline"><input type="checkbox" id="smartIllus"> Add up to 3 classroom pictures</label>
+      <label class="field-inline"><input type="checkbox" id="smartIllus" checked> Add up to 3 classroom pictures and illustrations automatically</label>
       <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <button id="smartBtn" type="button" class="btn-primary">Create materials</button>
         <span id="smartStatus" class="small muted hidden" role="status"></span>
@@ -498,90 +503,34 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
   </div>
 </section>
 
-<!-- ============ VIDEO ============ -->
-<section class="section" id="video" style="padding-top:8px">
-  <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">AI video</span>
-        <h2>Short educational videos from a prompt</h2>
-        <p>Free accounts get 10 videos a month. Premium is unlimited. A video usually takes a few minutes; this page checks on it for you.</p>
-      </div>
-    </div>
-    <div class="split">
-      <div class="card">
-        <label for="videoPrompt" style="margin-top:0">Describe the video</label>
-        <textarea id="videoPrompt" rows="5" placeholder="A 20-second animated explainer of the water cycle for Grade 4, bright colours, friendly narrator"></textarea>
-        <div style="margin-top:14px"><button id="videoBtn" type="button" class="btn-primary">Generate video</button></div>
-        <p class="tools-note">Describe the scene, the style and the length. Avoid real people and copyrighted characters.</p>
-      </div>
-      <div class="card">
-        <h3 style="font-size:16px">Your video</h3>
-        <div id="videoStatus" class="notice hidden" style="margin-top:12px" role="status"></div>
-        <div id="videoProgress" class="progress-line hidden"><i></i></div>
-        <div id="videoResult" class="hidden">
-          <div class="video-box"><video id="videoPlayer" controls playsinline preload="metadata"></video></div>
-          <p style="margin-top:12px"><a id="videoLink" class="btn btn-light btn-small" href="#" download>Download MP4</a></p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-<!-- ============ PLANS ============ -->
-<section class="section" id="plans" style="padding-top:8px">
-  <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">Plans</span>
-        <h2>Simple plans for teachers and schools</h2>
-        <p>Start free. Upgrade when you need unlimited generations, unlimited pictures and video, or the live voice tutor.</p>
-      </div>
-    </div>
-    <div class="plans" id="planCards"></div>
-    <div class="manage" id="manageRow" class="hidden">
-      <span class="small muted" id="manageNote"></span>
-      <button id="manageBtn" type="button" class="btn-light" style="border:1px solid var(--line-2)">Manage subscription</button>
-    </div>
-    <p id="planNotice" class="notice hidden" style="margin-top:16px"></p>
-    <p class="tools-note" style="text-align:center;margin-top:18px">Prices shown in USD per year. Payments are handled securely by Stripe.</p>
-  </div>
-</section>
-
-<!-- ============ CURRICULUM ============ -->
-<section class="section" id="curriculum" style="padding-top:8px">
-  <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">Global curriculum</span>
-        <h2>National and international syllabuses</h2>
-        <p>Every country is available. Named systems are listed for each country, and international programmes apply everywhere.</p>
-      </div>
-    </div>
-    <div class="cur-grid">
-      <div class="card cur-card">
-        <h3>International programmes</h3>
-        <div class="cur-list" id="intlList"></div>
-      </div>
-      <div class="card cur-card">
-        <h3>Countries with named systems</h3>
-        <div class="cur-list" id="namedList"></div>
-        <details class="country-list">
-          <summary>Browse all countries</summary>
-          <div class="cur-list" id="countryList"></div>
-        </details>
-      </div>
-    </div>
-  </div>
-</section>
 
 <footer class="footer">
   <div class="wrap">
     <div>© <span id="year"></span> Richard AI Studio. Materials are AI drafts: check them against your official syllabus before use.</div>
-    <div><a href="/chat.html">AI Chat</a> · <a href="/voice.html">Voice Tutor</a> · <a href="#plans">Plans</a></div>
+    <div><a href="/chat.html">AI Chat</a> · <a href="/voice.html">Voice Tutor</a> · <a href="/plans.html">Plans</a></div>
   </div>
 </footer>
 
+<script>
+/* Early diagnostics: surface script failures before the Studio app initializes. */
+(function(){
+  window.addEventListener('error', function(e){
+    var s=document.getElementById('smartStatus');
+    if(s){s.classList.remove('hidden');s.textContent='Studio page error: '+(e.message||'JavaScript failed to load')+'. Please refresh and contact support.';}
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    var s=document.getElementById('smartStatus');
+    if(s){s.classList.remove('hidden');s.textContent='Studio page error: '+(e.reason&&e.reason.message||'A background task failed')+'. Please refresh and contact support.';}
+  });
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('#smartBtn');
+    if(!b) return;
+    var s=document.getElementById('smartStatus');
+    if(s && !window.__smartHandlerRegistered){s.classList.remove('hidden');s.textContent='Page setup stopped before the material generator was connected. A page error should appear above or after refresh.';}
+  }, true);
+})();
+</script>
 <script>
 // Richard AI Studio catalogue: countries, national curricula and international programmes.
 // Plain script (no modules) so both the studio page and the voice tutor can use window.STUDIO_CATALOG.
@@ -809,6 +758,26 @@ function requireSignIn(){
   setAuthStatus('Sign in first. Enter your email above.', 'bad');
   return false;
 }
+async function ensureStudioSession(){
+  try{
+    const j = await postJSON('/api/auth', {});
+    if(j && j.user && j.user.email){
+      userEmail = j.user.email;
+      account = j.user;
+      localStorage.setItem('userEmail', userEmail);
+      renderAccount();
+      return true;
+    }
+  }catch(err){}
+  userEmail = '';
+  account = null;
+  localStorage.removeItem('userEmail');
+  renderAccount();
+  $('email').focus();
+  $('signedOut').scrollIntoView({behavior:'smooth',block:'center'});
+  setAuthStatus('Your session could not be verified. Please sign in again, then create your materials.', 'bad');
+  return false;
+}
 function setAuthStatus(text, kind){ const el=$('authStatus'); el.textContent=text; el.style.color = kind==='bad' ? '#fecaca' : '#bbf7d0'; }
 
 /* ---------- account and plan ---------- */
@@ -834,100 +803,60 @@ function renderAccount(){
   $('meterGen').innerHTML = meter('Generations this month', account.usage, account.limit);
   $('meterVideo').innerHTML = meter('AI videos this month', account.videoUsage, account.videoLimit);
   $('meterChat').innerHTML = meter('AI chat messages', account.chatUsage, account.chatLimit);
-  renderPlans();
 }
 async function refreshAccount(){
   if(!userEmail) return;
   try{
-    const j = await postJSON('/api/auth', {email:userEmail});
-    account = j.user;
-    renderAccount();
-  }catch(err){ /* keep the last known account */ }
-}
-async function signIn(){
-  if(userEmail){ return signOut(); }
-  const email = $('email').value.trim().toLowerCase();
-  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
-  $('signInBtn').disabled = true; setAuthStatus('Signing in…');
-  try{
-    const j = await postJSON('/api/auth', {email});
+    const j = await postJSON('/api/auth', {});
     userEmail = j.user.email; account = j.user;
     localStorage.setItem('userEmail', userEmail);
-    setAuthStatus('Signed in.');
+    renderAccount();
+  }catch(err){
+    userEmail=''; account=null; localStorage.removeItem('userEmail'); renderAccount();
+  }
+}
+async function signIn(){
+  const email = $('email').value.trim().toLowerCase();
+  const password = $('password').value;
+  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
+  if(!password){ setAuthStatus('Enter your password.', 'bad'); return; }
+  $('signInBtn').disabled = true; setAuthStatus('Signing in…');
+  try{
+    const j = await postJSON('/api/login', {email, password});
+    userEmail = j.user.email; account = j.user;
+    localStorage.setItem('userEmail', userEmail);
+    setAuthStatus('Signed in securely.');
     renderAccount();
   }catch(err){ setAuthStatus(err.message, 'bad'); }
   finally{ $('signInBtn').disabled = false; }
 }
-function signOut(){
+async function registerAccount(){
+  const name = $('name').value.trim();
+  const email = $('email').value.trim().toLowerCase();
+  const password = $('password').value;
+  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
+  if(password.length < 10){ setAuthStatus('Use a password with at least 10 characters.', 'bad'); return; }
+  $('registerBtn').disabled = true; setAuthStatus('Creating your account…');
+  try{
+    const j = await postJSON('/api/register', {name, email, password});
+    userEmail = j.user.email; account = j.user;
+    localStorage.setItem('userEmail', userEmail);
+    setAuthStatus('Your account is ready.');
+    renderAccount();
+  }catch(err){ setAuthStatus(err.message, 'bad'); }
+  finally{ $('registerBtn').disabled = false; }
+}
+async function signOut(){
+  try{ await postJSON('/api/logout', {}); }catch(err){ console.warn('Sign-out request failed:', err.message); }
   userEmail=''; account=null; localStorage.removeItem('userEmail');
   renderAccount(); setAuthStatus('You are signed out.');
 }
 $('signInBtn').addEventListener('click', signIn);
-$('email').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
+$('registerBtn').addEventListener('click', registerAccount);
+$('password').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
+$('email').addEventListener('keydown', e=>{ if(e.key==='Enter') $('password').focus(); });
 $('navSignBtn').addEventListener('click', ()=>{ if(userEmail){ signOut(); } else { $('email').focus(); $('signedOut').scrollIntoView({behavior:'smooth',block:'center'}); } });
 $('signOutBtn').addEventListener('click', signOut);
-
-/* ---------- plans and upgrades ---------- */
-const PLAN_DEFS = [
-  {id:'free', name:'Free', price:'$0', per:'forever', tagline:'Try the studio', featured:false,
-   features:['15 generations a month, including pictures and illustrations','10 AI videos a month','150 AI chat messages a month','20 voice messages a day','All 22 outputs and the full curriculum list','Pictures and illustrations added to lessons, slides and worksheets','Download PDF, Word, Excel and PowerPoint']},
-  {id:'pro', name:'Pro', price:'$199', per:'per year', tagline:'For teachers who create every week', featured:true,
-   features:['Unlimited generations','Pictures and illustrations on every output','AI video inside the studio (counted per video)','AI chat with file uploads','100 voice messages per day','PDF, Word, Excel and PowerPoint downloads','Ebooks, reports and printable packs']},
-  {id:'premium', name:'Premium', price:'$499', per:'per year', tagline:'For schools and power users', featured:false,
-   features:['Everything in Pro','Unlimited AI video generation','Unlimited voice chat','Live voice tutor (real-time speech)','Priority support']}
-];
-function renderPlans(){
-  const current = account ? account.plan : null;
-  const rank = {free:0,pro:1,premium:2};
-  $('planCards').innerHTML = PLAN_DEFS.map(p=>{
-    let action;
-    if(current === p.id) action = '<button class="btn-light btn-block" disabled>Current plan</button>';
-    else if(p.id==='free') action = '<button class="btn-light btn-block" disabled>Included</button>';
-    else if(current && rank[current] > rank[p.id]) action = '<button class="btn-light btn-block" disabled>Included in your plan</button>';
-    else action = '<button class="'+(p.id==='premium'?'btn-amber':'btn-primary')+' btn-block" data-plan="'+p.id+'">'+(current && current!=='free' ? 'Upgrade to '+p.name : 'Choose '+p.name)+'</button>';
-    return '<article class="plan '+(p.featured?'featured':'')+'">'+(p.featured?'<span class="ribbon">Most popular</span>':'')+
-      '<h3>'+p.name+'</h3><p class="tagline">'+p.tagline+'</p>'+
-      '<div class="price"><b>'+p.price+'</b><span>'+p.per+'</span></div>'+
-      '<ul>'+p.features.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>'+action+
-      (p.id==='free' ? '<p class="plan-foot">No card needed</p>' : '<p class="plan-foot">Cancel any time from Manage subscription</p>')+
-    '</article>';
-  }).join('');
-  const manageRow = $('manageRow');
-  manageRow.classList.toggle('hidden', !(current && current !== 'free'));
-  $('manageNote').textContent = current && current!=='free' ? 'Your '+PLAN_NAME[current]+' plan is active.' : '';
-}
-document.addEventListener('click', async e=>{
-  const btn = e.target.closest('button[data-plan]');
-  if(!btn) return;
-  if(!requireSignIn()) return;
-  btn.disabled = true;
-  try{
-    const j = await postJSON('/api/create-checkout', {email:userEmail, plan:btn.dataset.plan});
-    window.location = j.checkoutUrl;
-  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
-  finally{ btn.disabled = false; }
-});
-$('manageBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
-  try{
-    const j = await postJSON('/api/billing-portal', {email:userEmail});
-    window.location = j.url;
-  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
-});
-(function handleReturnFromCheckout(){
-  const p = new URLSearchParams(window.location.search);
-  const status = p.get('upgrade');
-  if(!status) return;
-  const email = p.get('email');
-  if(email && !userEmail){ userEmail = email.toLowerCase(); localStorage.setItem('userEmail', userEmail); }
-  if(status==='success'){
-    notice($('planNotice'), 'Thank you. Your upgrade is being confirmed. If your plan does not change within a minute, refresh this page.', 'ok');
-    setTimeout(refreshAccount, 2500);
-  } else if(status==='cancelled'){
-    notice($('planNotice'), 'Checkout was cancelled. Your plan has not changed.', 'warn');
-  }
-  history.replaceState(null,'',window.location.pathname + '#plans');
-})();
 
 /* ---------- curriculum and country ---------- */
 function fillCountries(){
@@ -976,6 +905,23 @@ fillCountries();
   if(cur!==null && cur!=='') $('curriculum').value = cur;
   $('customCurriculum').value = localStorage.getItem('customCurriculum') || '';
   $('customCurriculum').classList.toggle('hidden', $('curriculum').value!=='__custom');
+  const params = new URLSearchParams(window.location.search);
+  const requestedCountry = params.get('country');
+  const requestedCurriculum = params.get('curriculum');
+  if(requestedCountry && C.countries.includes(requestedCountry)){
+    $('country').value = requestedCountry;
+    $('customCountry').classList.add('hidden');
+    fillCurricula(requestedCountry);
+    localStorage.setItem('country', requestedCountry);
+    if(requestedCurriculum){
+      const match = Array.from($('curriculum').options).find(o=>o.value===requestedCurriculum || o.textContent===requestedCurriculum);
+      if(match){ $('curriculum').value=match.value; localStorage.setItem('curriculum',match.value); }
+      else { $('curriculum').value='__custom'; $('customCurriculum').value=requestedCurriculum; $('customCurriculum').classList.remove('hidden'); localStorage.setItem('curriculum','__custom'); localStorage.setItem('customCurriculum',requestedCurriculum); }
+    }
+    updateSummary();
+    history.replaceState({},'',window.location.pathname);
+    setTimeout(()=>document.getElementById('studio')?.scrollIntoView({behavior:'smooth',block:'start'}),250);
+  }
 })();
 
 /* ---------- stats and footer ---------- */
@@ -984,10 +930,18 @@ document.querySelectorAll('[data-count]').forEach(el=>{
   el.textContent = k==='countries' ? C.counts.countries : k==='systems' ? C.counts.systems : el.textContent;
 });
 function renderCatalogLists(){
-  $('intlList').innerHTML = C.international.map(v=>'<span>'+esc(v)+'</span>').join('');
+  const intlList = $('intlList');
+  if(intlList) intlList.innerHTML = C.international.map(v=>'<span>'+esc(v)+'</span>').join('');
   const named = Object.keys(C.national);
-  $('namedList').innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
-  $('countryList').innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
+  const namedList = $('namedList');
+  if(namedList) namedList.innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
+  const countryList = $('countryList');
+  if(countryList) countryList.innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
+  const countrySearch = $('countrySearch');
+  if(countrySearch && countryList) countrySearch.addEventListener('input', ()=>{
+    const q=countrySearch.value.trim().toLocaleLowerCase();
+    countryList.innerHTML = C.countries.filter(c=>c.toLocaleLowerCase().includes(q)).map(c=>'<span>'+esc(c)+'</span>').join('') || '<span>No matching country found.</span>';
+  });
 }
 renderCatalogLists();
 $('year').textContent = new Date().getFullYear();
@@ -1150,14 +1104,115 @@ function outputCard(id, label, bodyHtml, copyText, extra){
     (extra || '')+(copyText ? '<button type="button" class="btn-export btn-small" data-copy="'+id+'">Copy text</button>' : '')+'</div></div><div class="output-body">'+bodyHtml+'</div></article>';
 }
 const copyStore = {};
+const smartExportStore = {};
+
+/* ---------- one prompt with files ---------- */
+$('smartBtn').addEventListener('click', async ()=>{
+  const btn=$('smartBtn'), st=$('smartStatus'), out=$('smartOutput');
+  btn.disabled=true; btn.textContent='Checking sign-in…';
+  st.classList.remove('hidden'); st.textContent='Checking your sign-in…';
+  if(!(await ensureStudioSession())){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Your session could not be verified. Please sign in again, then try once more.';
+    return;
+  }
+  const prompt=$('smartPrompt').value.trim();
+  const files=Array.from($('smartFiles').files||[]);
+  if(!files.length && prompt.length<5){
+    btn.disabled=false; btn.textContent='Create materials';
+    $('smartPrompt').focus(); st.textContent='Describe what you need, or attach a file.';
+    return;
+  }
+  btn.textContent='Creating…';
+  st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML='';
+  try{
+    const fd=new FormData();
+    fd.append('email',userEmail); fd.append('prompt',prompt);
+    fd.append('illustrations',$('smartIllus').checked?'1':'0');
+    const cf=curriculumFields(); fd.append('country',cf.country); fd.append('curriculum',cf.curriculum);
+    files.forEach(f=>fd.append('files',f));
+    const r=await fetch('/api/smart-generate',{method:'POST',body:fd});
+    let j={}; try{ j=await r.json(); }catch(_){}
+    if(!r.ok) throw new Error(j.error||'Could not create your materials.');
+    const notes=[];
+    if(j.rejected&&j.rejected.length) notes.push('Could not read: '+j.rejected.join(', ')+' (Word and PowerPoint files are not read yet; save them as PDF).');
+    if(j.skipped&&j.skipped.length) notes.push('Not made (free limit): '+j.skipped.join(', ')+'.');
+    if(j.imageError) notes.push(j.imageError);
+    st.textContent='Made '+j.results.length+' item(s)'+(j.attached&&j.attached.length?' from '+j.attached.join(', '):'')+'. '+notes.join(' ');
+    const smartTitle = (prompt || 'Learning material').replace(/\\s+/g,' ').slice(0,90);
+    out.innerHTML = j.results.map((x,i)=>{
+      const id='p'+i; copyStore[id]=x.result; smartExportStore[id]={text:x.result,title:(x.label+' - '+smartTitle).slice(0,120),images:(x.images||[]).map(v=>v.imageUrl)};
+      const ex = '<button type="button" class="btn-export btn-small" data-smart-export="pdf" data-smart-id="'+id+'">Download PDF</button><button type="button" class="btn-export btn-small" data-smart-export="docx" data-smart-id="'+id+'">Download Word</button>'+((x.type==='slides' || /flash.?cards/i.test(x.label||'')) ? '<button type="button" class="btn-export btn-small" data-ppt="'+id+'">Download PowerPoint</button>' : '')+((x.images&&x.images.length) ? '<button type="button" class="btn-export btn-small" data-smart-images-id="'+id+'">Download illustration (SVG)</button>' : '');
+      const visual = x.images&&x.images.length ? '<h4>Pictures and illustrations</h4>'+picturesHtml(x.images) : '';
+      return outputCard(id, x.label, renderMarkdown(x.result)+visual, true, ex);
+    }).join('')
+      + ((j.images&&j.images.length) ? outputCard('pp','Pictures', picturesHtml(j.images), false, '<button type="button" class="btn-export btn-small" data-smart-images>Download illustrations (SVG)</button>') : '');
+    refreshAccount();
+  }catch(err){ st.textContent=err.message; }
+  finally{ btn.disabled=false; }
+});
+// Download each One Prompt result as a formatted PDF or Word document.
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('button[data-smart-export]');
+  if(!b) return;
+  const item=smartExportStore[b.dataset.smartId];
+  if(!item) return;
+  const status=$('smartStatus'), kind=b.dataset.smartExport;
+  const old=b.textContent; b.disabled=true; b.textContent='Preparing…';
+  try{
+    const endpoint=kind==='pdf'?'/api/generate-pdf':'/api/generate-docx';
+    const file=await postJSON(endpoint,{email:userEmail,title:item.title,content:item.text,images:item.images||[]});
+    window.open(file.downloadUrl,'_blank');
+    status.textContent=kind==='pdf'?'PDF is ready to download.':'Word document is ready to download.';
+  }catch(err){ status.textContent='Download failed: '+err.message; }
+  finally{ b.disabled=false; b.textContent=old; }
+});
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button[data-smart-images-id]');
+  if(!b) return;
+  const item=smartExportStore[b.dataset.smartImagesId];
+  const imgs=item&&item.images||[];
+  if(!imgs.length){ $('smartStatus').textContent='No illustration is available for this material.'; return; }
+  imgs.forEach((src,i)=>{
+    const a=document.createElement('a'); a.href=src; a.download='richard-ai-material-illustration-'+(i+1)+'.svg';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('smartStatus').textContent='Illustration download started.';
+});
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button[data-smart-images]');
+  if(!b) return;
+  const imgs=Array.from($('smartOutput').querySelectorAll('.picture-grid img'));
+  if(!imgs.length){ $('smartStatus').textContent='No illustrations are available to download.'; return; }
+  imgs.forEach((img,i)=>{
+    const a=document.createElement('a'); a.href=img.src; a.download='richard-ai-illustration-'+(i+1)+'.svg';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('smartStatus').textContent='Illustration download started.';
+});
+window.__smartHandlerRegistered = true;
+
+
 
 $('createBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
-  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)) return;
-  const btn=$('createBtn'), st=$('startNote'), out=$('outputs');
+  const btn=$('createBtn'), st=$('startNote');
+  btn.disabled=true;
+  btn.textContent='Checking sign-in…';
+  st.textContent='Checking your sign-in…';
+  if(!(await ensureStudioSession())){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Please sign in, then click Create materials again.';
+    return;
+  }
+  if(!(pick.grade&&pick.subject&&pick.topic&&pick.outputs.length)){
+    btn.disabled=false; btn.textContent='Create materials';
+    st.textContent='Please choose a class, subject, topic and at least one material type.';
+    return;
+  }
+  btn.textContent='Creating…';
+  const out=$('outputs');
   const autoPictures = $('autoPictures').checked;
-  const autoVideo = $('autoVideo').checked;
-  btn.disabled=true; out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
+  out.innerHTML=''; currentImages=[]; visualIdeas=[]; slidesText='';
   const textTypes = pick.outputs.filter(t=>t!=='illustrations');
   const wantsPictureCard = pick.outputs.includes('illustrations');
   const made=[];
@@ -1207,17 +1262,6 @@ $('createBtn').addEventListener('click', async ()=>{
         else out.insertAdjacentHTML('beforeend', outputCard('pics'+(cardNo++), 'Pictures', '<p class="notice bad">'+esc(err.message)+'</p>', false));
       }
     }
-    if(autoVideo && !stop){
-      st.textContent='Making an AI video…';
-      const vidPrompt = 'Short, friendly, accurate animated educational video for '+pick.grade+' '+pick.subject+': '+pick.topic+'. Clear visuals, no on-screen text, suitable for classroom use.';
-      try{
-        const url = await runVideo(vidPrompt, msg=>{ st.textContent=msg; });
-        out.insertAdjacentHTML('beforeend', outputCard('vid'+(cardNo++), 'AI video', '<div class="video-box"><video controls playsinline preload="metadata" src="'+url+'"></video></div><p style="margin-top:12px"><a class="btn btn-light btn-small" href="'+url+'" download>Download MP4</a></p>', false));
-      }catch(err){
-        if(err.upgrade){ notice(st, err.message, 'warn'); stop=true; }
-        else notes.push('Video: '+err.message);
-      }
-    }
     if(made.length){
       currentTitle = pick.topic;
       currentText = made.map(m=>'# '+m.label+'\n\n'+m.text).join('\n\n---\n\n');
@@ -1232,6 +1276,7 @@ $('createBtn').addEventListener('click', async ()=>{
     refreshAccount();
   }finally{
     btn.disabled=false;
+    btn.textContent='Create materials';
     updateSummary();
     out.scrollIntoView({behavior:'smooth',block:'start'});
   }
@@ -1266,11 +1311,23 @@ function parseSlides(text){
     activity:(b.match(/Activity:\s*(.+)/i)||[])[1]||''
   })) || [];
 }
+function parseFlashcardSlides(text){
+  const source=String(text||'');
+  const blocks=source.match(/CARD\\s+\\d+[\\s\\S]*?(?=CARD\\s+\\d+|$)/gi)||[];
+  return blocks.map((block,index)=>{
+    const front=(block.match(/Front:\\s*([\\s\\S]*?)(?=Back:|$)/i)||[])[1]||'';
+    const back=(block.match(/Back:\\s*([\\s\\S]*?)(?=Image prompt:|$)/i)||[])[1]||'';
+    const imagePrompt=(block.match(/Image prompt:\\s*([\\s\\S]*)/i)||[])[1]||'';
+    return {title:'Flashcard '+(index+1),bullets:'Front: '+front.trim()+'\\n\\nBack: '+back.trim(),notes:'',imagePrompt:imagePrompt.trim(),activity:''};
+  }).filter(slide=>slide.bullets.replace(/Front:|Back:/g,'').trim());
+}
 function exportSlides(text, button, title){
   if(!requireSignIn()) return;
   const slides = parseSlides(text);
-  if(!slides.length){ notice($('startNote'), 'No slides were found in that outline.', 'warn'); return; }
-  exportFile('/api/generate-ppt', {email:userEmail, title:title||currentTitle||pick.topic||'Presentation', slides,
+  const pptSlides=slides.length?slides:parseFlashcardSlides(text);
+  if(!pptSlides.length){ notice($('smartStatus'), 'No slide or flashcard content was found for PowerPoint.', 'warn'); return; }
+  const exportTitle=title||currentTitle||pick.topic||'Learning materials';
+  exportFile('/api/generate-ppt', {email:userEmail, title:exportTitle, slides:pptSlides,
     theme:pptThemeId, withImages:$('pptImages').checked?'1':'0'}, button);
 }
 $('pptBtn').addEventListener('click', ()=>{
@@ -1295,35 +1352,6 @@ $('pptThemes').addEventListener('click', e=>{
 let pptThemeId = 'modern';
 loadPptThemes();
 
-/* ---------- one prompt with files ---------- */
-$('smartBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
-  const prompt=$('smartPrompt').value.trim();
-  const files=Array.from($('smartFiles').files||[]);
-  if(!files.length && prompt.length<5){ $('smartPrompt').focus(); notice($('smartStatus'), 'Describe what you need, or attach a file.', 'warn'); return; }
-  const btn=$('smartBtn'), st=$('smartStatus'), out=$('smartOutput');
-  btn.disabled=true; st.classList.remove('hidden'); st.textContent = files.length ? 'Reading your files and creating materials…' : 'Creating your materials…'; out.innerHTML='';
-  try{
-    const fd=new FormData();
-    fd.append('email',userEmail); fd.append('prompt',prompt);
-    fd.append('illustrations',$('smartIllus').checked?'1':'0');
-    const cf=curriculumFields(); fd.append('country',cf.country); fd.append('curriculum',cf.curriculum);
-    files.forEach(f=>fd.append('files',f));
-    const r=await fetch('/api/smart-generate',{method:'POST',body:fd});
-    let j={}; try{ j=await r.json(); }catch(_){}
-    if(!r.ok) throw new Error(j.error||'Could not create your materials.');
-    const notes=[];
-    if(j.rejected&&j.rejected.length) notes.push('Could not read: '+j.rejected.join(', ')+' (Word and PowerPoint files are not read yet; save them as PDF).');
-    if(j.skipped&&j.skipped.length) notes.push('Not made (free limit): '+j.skipped.join(', ')+'.');
-    if(j.imageError) notes.push(j.imageError);
-    st.textContent='Made '+j.results.length+' item(s)'+(j.attached&&j.attached.length?' from '+j.attached.join(', '):'')+'. '+notes.join(' ');
-    out.innerHTML = j.results.map((x,i)=>{ copyStore['p'+i]=x.result; const ex = x.type==='slides' ? '<button type="button" class="btn-export btn-small" data-ppt="p'+i+'">Export PowerPoint</button>' : ''; return outputCard('p'+i, x.label, renderMarkdown(x.result), true, ex); }).join('')
-      + ((j.images&&j.images.length) ? outputCard('pp','Pictures', picturesHtml(j.images), false) : '');
-    refreshAccount();
-  }catch(err){ st.textContent=err.message; }
-  finally{ btn.disabled=false; }
-});
-
 /* ---------- AI video: start a job, then poll until it is ready ---------- */
 // Resolves with the video URL. onTick receives a short status line while the video is made.
 function runVideo(prompt, onTick){
@@ -1346,7 +1374,8 @@ function runVideo(prompt, onTick){
     }, 4000);
   });
 }
-$('videoBtn').addEventListener('click', async ()=>{
+const videoButton = $('videoBtn');
+if(videoButton) videoButton.addEventListener('click', async ()=>{
   if(!requireSignIn()) return;
   const prompt=$('videoPrompt').value.trim();
   if(prompt.length<10){ $('videoPrompt').focus(); setVideoStatus('Describe the video in at least a sentence.', 'warn'); return; }
@@ -1370,5 +1399,6 @@ renderAccount();
 })();
 </script>
   <script src="/dashboard-shell.js" defer></script>
+<script src="/theme.js" defer></script>
 </body>
 </html>
