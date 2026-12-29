@@ -194,3 +194,123 @@ button:not(:disabled):active {
     padding: 15px;
   }
 }
+
+/* DASHBOARD QUICK LAUNCH */
+.dashboard-launcher {
+  max-width: 1180px;
+  margin: 26px auto;
+  padding: 26px;
+  background: #fff;
+  border: 1px solid #e5eaf2;
+  border-radius: 20px;
+  box-shadow: 0 8px 28px rgba(30,45,75,.05);
+}
+
+.dashboard-launcher-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.dashboard-eyebrow {
+  color: #4564d8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.dashboard-launcher-heading h2 {
+  margin: 7px 0;
+  color: #172440;
+  font-size: 25px;
+}
+
+.dashboard-launcher-heading p {
+  margin: 0;
+  color: #68748a;
+  font-size: 14px;
+}
+
+.dashboard-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 30px;
+  background: #eef8f2;
+  color: #24764b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dashboard-live span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2ca66a;
+}
+
+.dashboard-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 13px;
+}
+
+.dashboard-launcher-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 115px;
+  padding: 17px;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  background: #fbfcff;
+  color: #172440;
+  text-decoration: none;
+  transition: .18s ease;
+}
+
+.dashboard-launcher-card:hover {
+  transform: translateY(-3px);
+  border-color: #9aafff;
+  background: #f3f6ff;
+  box-shadow: 0 7px 18px rgba(49,87,213,.09);
+}
+
+.dashboard-card-number {
+  color: #5470dc;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-launcher-card strong {
+  font-size: 16px;
+}
+
+.dashboard-card-action {
+  margin-top: auto;
+  color: #65738e;
+  font-size: 12px;
+}
+
+@media(max-width:650px) {
+  .dashboard-launcher {
+    margin: 16px 10px;
+    padding: 17px;
+  }
+
+  .dashboard-launcher-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-launcher-heading h2 {
+    font-size: 21px;
+  }
+
+  .dashboard-launcher-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
