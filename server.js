@@ -44,9 +44,8 @@ const upload = multer({ dest: UPLOADS, limits: { fileSize: 20 * 1024 * 1024, fil
 
 // Stripe needs the raw body, so this route is registered before express.json().
 // Stripe customer id -> email, filled at checkout so later subscription events can find the user.
-const stripeCustomers = new Map();
 const planForPrice = priceId => (priceId && priceId === process.env.STRIPE_PRICE_PREMIUM ? "premium" : "pro");
-app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req, res) => {
+app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), async (req, res) => {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(503).json({ error: "Billing is not configured." });
   let event;
   try {
@@ -60,19 +59,22 @@ app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req,
       const s = event.data.object;
       const email = String(s.customer_details?.email || s.customer_email || s.metadata?.email || "").toLowerCase();
       if (email) {
-        if (s.customer) stripeCustomers.set(s.customer, email);
-        const u = getUser(email);
+        const u = await Store.getCurrentAccount(email);
+        if (!u) throw new Error("Stripe checkout account was not found.");
         u.plan = s.metadata?.plan === "premium" ? "premium" : "pro";
         u.usage = 0;
         u.stripeCustomer = s.customer || null;
+        u.stripeSubscription = s.subscription || null;
+        await Store.updateAccount(u);
       }
     } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
       const sub = event.data.object;
-      const email = stripeCustomers.get(sub.customer);
-      if (email) {
-        const u = getUser(email);
+      const u = await Store.findAccountByStripeCustomer(sub.customer);
+      if (u) {
         const active = event.type !== "customer.subscription.deleted" && ["active", "trialing"].includes(sub.status);
         u.plan = active ? planForPrice(sub.items?.data?.[0]?.price?.id) : "free";
+        u.stripeSubscription = active ? sub.id : null;
+        await Store.updateAccount(u);
       }
     }
     res.json({ received: true });
@@ -103,25 +105,12 @@ app.use(express.static(PUBLIC, {
   setHeaders: res => res.setHeader("Cache-Control", "no-cache")
 }));
 
-// ---------- users, plans and usage (in memory; resets on restart) ----------
+// ---------- plans and persistent PostgreSQL account usage ----------
 const plans = {
   free: { monthlyLimit: 15, chatLimit: 150, videoLimit: 10 },
   pro: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity },
   premium: { monthlyLimit: Infinity, chatLimit: Infinity, videoLimit: Infinity }
 };
-const users = new Map();
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
-function getUser(email) {
-  if (!users.has(email)) users.set(email, { email, plan: "free", usage: 0, chatUsage: 0, videoUsage: 0, period: currentPeriod() });
-  const u = users.get(email);
-  if (u.period !== currentPeriod()) {
-  u.period = currentPeriod();
-  u.usage = 0;
-  u.chatUsage = 0;
-  u.videoUsage = 0;
-}
-  return u;
-}
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
 const emailOf = req => String(req.authEmail || "").toLowerCase().trim();
 const validEmail = e => e.includes("@") && e.length <= 254;
@@ -319,7 +308,8 @@ app.post("/api/billing-portal", async (req, res) => {
     if (!stripe) return fail(res, 503, "Billing is not configured yet.");
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const customer = getUser(email).stripeCustomer;
+    const account = await Store.getCurrentAccount(email);
+    const customer = account?.stripeCustomer;
     if (!customer) return fail(res, 400, "No subscription found for this email yet.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
     const session = await stripe.billingPortal.sessions.create({ customer, return_url: `${origin}/#plans` });
@@ -444,8 +434,9 @@ async function mapLimit(items, limit, fn) {
 app.post("/api/generate", async (req, res) => {
   try {
     const email = emailOf(req);
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
+    const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     const generator = generators[req.body.type];
     if (!generator) return fail(res, 400, "Unknown generator.");
@@ -547,7 +538,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
     const prompt = String(req.body.prompt || "").trim().slice(0, 3000);
 
     // Read the uploads into memory, then delete the temporary copies.
@@ -626,6 +617,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       }
     }
 
+    await Store.updateAccount(user);
     res.json({
       images,
       imageError,
@@ -713,7 +705,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
       return fail(res, 400, "Type a message or upload a file.");
     }
 
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
 
     if (user.chatUsage >= plans[user.plan].chatLimit) {
       cleanupUploads(files);
@@ -749,6 +741,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     });
 
     user.chatUsage++;
+    await Store.updateAccount(user);
     cleanupUploads(files);
 
     res.json({
@@ -1094,7 +1087,7 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const cards = (Array.isArray(req.body.flashcards) ? req.body.flashcards : []).slice(0, 12);
@@ -1103,6 +1096,7 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
       `Create a clear, child-friendly educational illustration for a flashcard. Subject matter: ${c.front}. Meaning/context: ${c.back}. Style: simple, colorful, accurate, uncluttered. No text, watermark, or logos.`
     ));
     if (images.some(Boolean) && user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
     res.json({ images: cards.map((c, i) => ({ index: i, front: c.front, imageUrl: images[i] || null })), usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -1114,7 +1108,7 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const prompts = (Array.isArray(req.body.prompts) ? req.body.prompts : []).slice(0, 4).map(p => String(p).slice(0, 900));
@@ -1126,6 +1120,7 @@ app.post("/api/generate-lesson-visuals", async (req, res) => {
       return fail(res, 502, "Pictures could not be created. Check that GEMINI_API_KEY is set on the server and that image generation is enabled for it.");
     }
     if (user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
     res.json({ images, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -1151,7 +1146,7 @@ app.post("/api/generate-video", async (req, res) => {
   try {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
-    const user = getUser(email);
+    const user = await Store.getCurrentAccount(email);
     if (user.videoUsage >= plans[user.plan].videoLimit) {
       return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
     }
@@ -1166,6 +1161,7 @@ app.post("/api/generate-video", async (req, res) => {
       return fail(res, 502, videoErrorMessage(e));
     }
     user.videoUsage = (user.videoUsage || 0) + 1;
+    await Store.updateAccount(user);
     const id = crypto.randomBytes(12).toString("hex");
     videoJobs.set(id, { email, op, videoUrl: null, error: null, misses: 0, created: Date.now() });
     res.json({ jobId: id, message: "Video generation started. This can take a few minutes." });
