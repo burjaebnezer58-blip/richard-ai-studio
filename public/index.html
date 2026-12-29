@@ -513,6 +513,25 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 </footer>
 
 <script>
+/* Early diagnostics: surface script failures before the Studio app initializes. */
+(function(){
+  window.addEventListener('error', function(e){
+    var s=document.getElementById('smartStatus');
+    if(s){s.classList.remove('hidden');s.textContent='Studio page error: '+(e.message||'JavaScript failed to load')+'. Please refresh and contact support.';}
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    var s=document.getElementById('smartStatus');
+    if(s){s.classList.remove('hidden');s.textContent='Studio page error: '+(e.reason&&e.reason.message||'A background task failed')+'. Please refresh and contact support.';}
+  });
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('#smartBtn');
+    if(!b) return;
+    var s=document.getElementById('smartStatus');
+    if(s){s.classList.remove('hidden');s.textContent='Button click received. Starting the material generator…';}
+  }, true);
+})();
+</script>
+<script>
 // Richard AI Studio catalogue: countries, national curricula and international programmes.
 // Plain script (no modules) so both the studio page and the voice tutor can use window.STUDIO_CATALOG.
 // Board and syllabus names are given for orientation only. Teachers should confirm exact
