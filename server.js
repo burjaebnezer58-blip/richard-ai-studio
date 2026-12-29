@@ -169,7 +169,7 @@ app.post("/api/register", async (req, res) => {
     if (await Store.findAccount(email)) return fail(res, 409, "An account with this email already exists.");
 
     const account = await Store.createAccount({
-      email, name, passwordHash: hashPassword(password), period: currentPeriod()
+      email, name, passwordHash: hashPassword(password), period: new Date().toISOString().slice(0, 7)
     });
 
     const token = newToken();
