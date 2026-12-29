@@ -284,11 +284,16 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
     <aside class="account-card" id="accountCard" aria-live="polite">
       <div id="signedOut">
         <h2>Sign in to start</h2>
-        <p class="muted small" style="margin-top:6px">Enter your email. Your plan, usage and curriculum choice are saved on this device.</p>
-        <label for="email">Email address</label>
-        <div class="signin-row">
-          <input id="email" type="email" autocomplete="email" placeholder="you@school.edu">
-          <button id="signInBtn" type="button">Continue</button>
+        <p class="muted small" style="margin-top:6px">Create your teacher account or sign in securely with your email and password.</p>
+        <label for="name">Your name (for new accounts)</label>
+        <input id="name" type="text" autocomplete="name" placeholder="Your name">
+        <label for="email" style="margin-top:10px">Email address</label>
+        <input id="email" type="email" autocomplete="email" placeholder="you@school.edu">
+        <label for="password" style="margin-top:10px">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="At least 10 characters">
+        <div class="signin-row" style="margin-top:12px">
+          <button id="signInBtn" type="button">Sign in</button>
+          <button id="registerBtn" type="button" class="btn-light" style="border:1px solid var(--line-2)">Create account</button>
         </div>
         <p id="authStatus" class="small" style="margin-top:10px;min-height:18px"></p>
       </div>
@@ -839,31 +844,54 @@ function renderAccount(){
 async function refreshAccount(){
   if(!userEmail) return;
   try{
-    const j = await postJSON('/api/auth', {email:userEmail});
-    account = j.user;
-    renderAccount();
-  }catch(err){ /* keep the last known account */ }
-}
-async function signIn(){
-  if(userEmail){ return signOut(); }
-  const email = $('email').value.trim().toLowerCase();
-  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
-  $('signInBtn').disabled = true; setAuthStatus('Signing in…');
-  try{
-    const j = await postJSON('/api/auth', {email});
+    const j = await postJSON('/api/auth', {});
     userEmail = j.user.email; account = j.user;
     localStorage.setItem('userEmail', userEmail);
-    setAuthStatus('Signed in.');
+    renderAccount();
+  }catch(err){
+    userEmail=''; account=null; localStorage.removeItem('userEmail'); renderAccount();
+  }
+}
+async function signIn(){
+  const email = $('email').value.trim().toLowerCase();
+  const password = $('password').value;
+  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
+  if(!password){ setAuthStatus('Enter your password.', 'bad'); return; }
+  $('signInBtn').disabled = true; setAuthStatus('Signing in…');
+  try{
+    const j = await postJSON('/api/login', {email, password});
+    userEmail = j.user.email; account = j.user;
+    localStorage.setItem('userEmail', userEmail);
+    setAuthStatus('Signed in securely.');
     renderAccount();
   }catch(err){ setAuthStatus(err.message, 'bad'); }
   finally{ $('signInBtn').disabled = false; }
 }
-function signOut(){
+async function registerAccount(){
+  const name = $('name').value.trim();
+  const email = $('email').value.trim().toLowerCase();
+  const password = $('password').value;
+  if(!email.includes('@')){ setAuthStatus('Enter a valid email address.', 'bad'); return; }
+  if(password.length < 10){ setAuthStatus('Use a password with at least 10 characters.', 'bad'); return; }
+  $('registerBtn').disabled = true; setAuthStatus('Creating your account…');
+  try{
+    const j = await postJSON('/api/register', {name, email, password});
+    userEmail = j.user.email; account = j.user;
+    localStorage.setItem('userEmail', userEmail);
+    setAuthStatus('Your account is ready.');
+    renderAccount();
+  }catch(err){ setAuthStatus(err.message, 'bad'); }
+  finally{ $('registerBtn').disabled = false; }
+}
+async function signOut(){
+  try{ await postJSON('/api/logout', {}); }catch(err){ console.warn('Sign-out request failed:', err.message); }
   userEmail=''; account=null; localStorage.removeItem('userEmail');
   renderAccount(); setAuthStatus('You are signed out.');
 }
 $('signInBtn').addEventListener('click', signIn);
-$('email').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
+$('registerBtn').addEventListener('click', registerAccount);
+$('password').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
+$('email').addEventListener('keydown', e=>{ if(e.key==='Enter') $('password').focus(); });
 $('navSignBtn').addEventListener('click', ()=>{ if(userEmail){ signOut(); } else { $('email').focus(); $('signedOut').scrollIntoView({behavior:'smooth',block:'center'}); } });
 $('signOutBtn').addEventListener('click', signOut);
 
