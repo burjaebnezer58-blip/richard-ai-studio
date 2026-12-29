@@ -7,7 +7,7 @@ import { fileURLToPath } from "url";
 import Stripe from "stripe";
 import PptxGenJS from "pptxgenjs";
 import PDFDocument from "pdfkit";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
+import { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType } from "docx";
 import ExcelJS from "exceljs";
 import * as AI from "./lib/ai.js";
 import * as Store from "./lib/store.js";
@@ -839,7 +839,7 @@ function wordRunsFor(text, extra = {}) {
   return [new TextRun({ text, ...extra })];
 }
 
-function buildDocx(title, content) {
+function buildDocx(title, content, images = []) {
   const children = [new Paragraph({ text: title || "Document", heading: HeadingLevel.TITLE, spacing: { after: 240 } })];
   for (const b of parseBlocks(content)) {
     if (b.type === "heading") {
@@ -864,6 +864,28 @@ function buildDocx(title, content) {
       children.push(new Paragraph({ children: wordRunsFor(b.text), spacing: { after: 120 } }));
     }
   }
+  const validImages = (Array.isArray(images) ? images : []).slice(0, 4);
+  validImages.forEach((dataUrl, index) => {
+    const match = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/);
+    if (!match) return;
+    try {
+      const type = match[1] === "jpg" ? "jpeg" : match[1];
+      children.push(new Paragraph({
+        text: index === 0 ? "Lesson Visuals" : "",
+        heading: index === 0 ? HeadingLevel.HEADING_2 : undefined,
+        spacing: { before: 240, after: 120 }
+      }));
+      children.push(new Paragraph({
+        children: [new ImageRun({
+          data: Buffer.from(match[2], "base64"),
+          transformation: { width: 520, height: 340 },
+          type
+        })],
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 180 }
+      }));
+    } catch (error) { console.warn("Skipping invalid Word image", error.message); }
+  });
   return new Document({
     creator: "Richard AI Studio",
     title: title || "Document",
@@ -876,7 +898,7 @@ app.post("/api/generate-docx", async (req, res) => {
   try {
     const content = requireContent(req, res); if (!content) return;
     const name = `${sanitizeName(req.body.title)}-${stamp()}.docx`;
-    const buffer = await Packer.toBuffer(buildDocx(req.body.title, content));
+    const buffer = await Packer.toBuffer(buildDocx(req.body.title, content, req.body.images));
     fs.writeFileSync(path.join(DOWNLOADS, name), buffer);
     res.json({ downloadUrl: downloadUrl(name) });
   } catch (e) {
