@@ -821,7 +821,6 @@ function renderAccount(){
   $('meterGen').innerHTML = meter('Generations this month', account.usage, account.limit);
   $('meterVideo').innerHTML = meter('AI videos this month', account.videoUsage, account.videoLimit);
   $('meterChat').innerHTML = meter('AI chat messages', account.chatUsage, account.chatLimit);
-  renderPlans();
 }
 async function refreshAccount(){
   if(!userEmail) return;
@@ -876,68 +875,6 @@ $('password').addEventListener('keydown', e=>{ if(e.key==='Enter') signIn(); });
 $('email').addEventListener('keydown', e=>{ if(e.key==='Enter') $('password').focus(); });
 $('navSignBtn').addEventListener('click', ()=>{ if(userEmail){ signOut(); } else { $('email').focus(); $('signedOut').scrollIntoView({behavior:'smooth',block:'center'}); } });
 $('signOutBtn').addEventListener('click', signOut);
-
-/* ---------- plans and upgrades ---------- */
-const PLAN_DEFS = [
-  {id:'free', name:'Free', price:'$0', per:'forever', tagline:'Try the studio', featured:false,
-   features:['15 generations a month, including pictures and illustrations','10 AI videos a month','150 AI chat messages a month','20 voice messages a day','All 22 outputs and the full curriculum list','Pictures and illustrations added to lessons, slides and worksheets','Download PDF, Word, Excel and PowerPoint']},
-  {id:'pro', name:'Pro', price:'$199', per:'per year', tagline:'For teachers who create every week', featured:true,
-   features:['Unlimited generations','Pictures and illustrations on every output','AI video inside the studio (counted per video)','AI chat with file uploads','100 voice messages per day','PDF, Word, Excel and PowerPoint downloads','Ebooks, reports and printable packs']},
-  {id:'premium', name:'Premium', price:'$499', per:'per year', tagline:'For schools and power users', featured:false,
-   features:['Everything in Pro','Unlimited AI video generation','Unlimited voice chat','Live voice tutor (real-time speech)','Priority support']}
-];
-function renderPlans(){
-  const current = account ? account.plan : null;
-  const rank = {free:0,pro:1,premium:2};
-  $('planCards').innerHTML = PLAN_DEFS.map(p=>{
-    let action;
-    if(current === p.id) action = '<button class="btn-light btn-block" disabled>Current plan</button>';
-    else if(p.id==='free') action = '<button class="btn-light btn-block" disabled>Included</button>';
-    else if(current && rank[current] > rank[p.id]) action = '<button class="btn-light btn-block" disabled>Included in your plan</button>';
-    else action = '<button class="'+(p.id==='premium'?'btn-amber':'btn-primary')+' btn-block" data-plan="'+p.id+'">'+(current && current!=='free' ? 'Upgrade to '+p.name : 'Choose '+p.name)+'</button>';
-    return '<article class="plan '+(p.featured?'featured':'')+'">'+(p.featured?'<span class="ribbon">Most popular</span>':'')+
-      '<h3>'+p.name+'</h3><p class="tagline">'+p.tagline+'</p>'+
-      '<div class="price"><b>'+p.price+'</b><span>'+p.per+'</span></div>'+
-      '<ul>'+p.features.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>'+action+
-      (p.id==='free' ? '<p class="plan-foot">No card needed</p>' : '<p class="plan-foot">Cancel any time from Manage subscription</p>')+
-    '</article>';
-  }).join('');
-  const manageRow = $('manageRow');
-  manageRow.classList.toggle('hidden', !(current && current !== 'free'));
-  $('manageNote').textContent = current && current!=='free' ? 'Your '+PLAN_NAME[current]+' plan is active.' : '';
-}
-document.addEventListener('click', async e=>{
-  const btn = e.target.closest('button[data-plan]');
-  if(!btn) return;
-  if(!requireSignIn()) return;
-  btn.disabled = true;
-  try{
-    const j = await postJSON('/api/create-checkout', {email:userEmail, plan:btn.dataset.plan});
-    window.location = j.checkoutUrl;
-  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
-  finally{ btn.disabled = false; }
-});
-$('manageBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
-  try{
-    const j = await postJSON('/api/billing-portal', {email:userEmail});
-    window.location = j.url;
-  }catch(err){ notice($('planNotice'), err.message, 'bad'); }
-});
-(function handleReturnFromCheckout(){
-  const p = new URLSearchParams(window.location.search);
-  const status = p.get('upgrade');
-  if(!status) return;
-  const email = p.get('email');
-  if(email && !userEmail){ userEmail = email.toLowerCase(); localStorage.setItem('userEmail', userEmail); }
-  if(status==='success'){
-    notice($('planNotice'), 'Thank you. Your upgrade is being confirmed. If your plan does not change within a minute, refresh this page.', 'ok');
-    setTimeout(refreshAccount, 2500);
-  } else if(status==='cancelled'){
-    notice($('planNotice'), 'Checkout was cancelled. Your plan has not changed.', 'warn');
-  }
-  history.replaceState(null,'',window.location.pathname + '#plans');
-})();
 
 /* ---------- curriculum and country ---------- */
 function fillCountries(){
