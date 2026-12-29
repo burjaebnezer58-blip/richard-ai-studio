@@ -739,6 +739,26 @@ function requireSignIn(){
   setAuthStatus('Sign in first. Enter your email above.', 'bad');
   return false;
 }
+async function ensureStudioSession(){
+  try{
+    const j = await postJSON('/api/auth', {});
+    if(j && j.user && j.user.email){
+      userEmail = j.user.email;
+      account = j.user;
+      localStorage.setItem('userEmail', userEmail);
+      renderAccount();
+      return true;
+    }
+  }catch(err){}
+  userEmail = '';
+  account = null;
+  localStorage.removeItem('userEmail');
+  renderAccount();
+  $('email').focus();
+  $('signedOut').scrollIntoView({behavior:'smooth',block:'center'});
+  setAuthStatus('Your session could not be verified. Please sign in again, then create your materials.', 'bad');
+  return false;
+}
 function setAuthStatus(text, kind){ const el=$('authStatus'); el.textContent=text; el.style.color = kind==='bad' ? '#fecaca' : '#bbf7d0'; }
 
 /* ---------- account and plan ---------- */
@@ -1197,7 +1217,7 @@ loadPptThemes();
 
 /* ---------- one prompt with files ---------- */
 $('smartBtn').addEventListener('click', async ()=>{
-  if(!requireSignIn()) return;
+  if(!(await ensureStudioSession())) return;
   const prompt=$('smartPrompt').value.trim();
   const files=Array.from($('smartFiles').files||[]);
   if(!files.length && prompt.length<5){ $('smartPrompt').focus(); notice($('smartStatus'), 'Describe what you need, or attach a file.', 'warn'); return; }
