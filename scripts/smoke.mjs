@@ -55,5 +55,17 @@ for (const table of [
 assert.doesNotMatch(schema, /\bDROP\s+(TABLE|DATABASE)\b/i);
 console.log("PASS additive database schema checks");
 
+
+const serverSource = await readFile("server.js", "utf8");
+const frontendSource = await readFile("public/index.html", "utf8");
+assert.match(serverSource, /const emailOf = req => String\(req\.authEmail/);
+assert.doesNotMatch(serverSource, /const emailOf = req => String\(req\.body\?\.email/);
+assert.match(serverSource, /"\/api\/ppt-themes"/);
+assert.match(frontendSource, /postJSON\('\/api\/register', \{name, email, password\}\)/);
+assert.match(frontendSource, /postJSON\('\/api\/login', \{email, password\}\)/);
+assert.match(frontendSource, /postJSON\('\/api\/logout', \{\}\)/);
+assert.match(frontendSource, /postJSON\('\/api\/auth', \{\}\)/);
+console.log("PASS session-based API identity and frontend auth wiring");
+
 console.log("\nALL SMOKE TESTS PASSED");
 console.log("Note: Live database and authentication API tests are still pending.");
