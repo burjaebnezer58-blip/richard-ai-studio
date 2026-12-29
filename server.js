@@ -84,6 +84,19 @@ app.post("/api/stripe-webhook", express.raw({ type: "application/json" }), (req,
 
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
+
+// Resolve the signed-in identity from the HttpOnly session cookie.
+// Never use a browser-supplied email as proof of authentication.
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith("/api/")) return next();
+  try {
+    req.authEmail = await authenticatedEmail(req);
+  } catch (error) {
+    console.error("Session lookup failed:", error.message);
+    req.authEmail = "";
+  }
+  next();
+});
 app.use(express.static(PUBLIC, {
   etag: true,
   maxAge: 0,
@@ -110,7 +123,7 @@ function getUser(email) {
   return u;
 }
 const canGenerate = u => u.plan !== "free" || u.usage < plans.free.monthlyLimit;
-const emailOf = req => String(req.body?.email || req.query?.email || "").toLowerCase().trim();
+const emailOf = req => String(req.authEmail || "").toLowerCase().trim();
 const validEmail = e => e.includes("@") && e.length <= 254;
 const publicUser = u => ({
   email: u.email,
@@ -280,8 +293,8 @@ app.get("/api/plans", (req, res) => res.json({
 app.post("/api/create-checkout", async (req, res) => {
   try {
     if (!stripe) return fail(res, 500, "Stripe is not configured.");
-    const email = String(req.body?.email || "").toLowerCase().trim();
-    if (!validEmail(email)) return fail(res, 400, "Sign in first.");
+    const email = emailOf(req);
+    if (!validEmail(email)) return fail(res, 401, "Please sign in.");
     const priceId = req.body?.plan === "premium" ? process.env.STRIPE_PRICE_PREMIUM : process.env.STRIPE_PRICE_PRO;
     if (!priceId) return fail(res, 400, "Stripe Price ID missing.");
     const origin = req.headers.origin || process.env.APP_URL || "http://localhost:10000";
