@@ -646,15 +646,29 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
       return fail(res, 503, "Gemini is temporarily busy. Please wait a minute and try Create materials again.");
     }
 
-    // Create a relevant, self-contained illustration for each requested material.
+    // Generate real topic-specific images for the requested materials. Never substitute a generic SVG.
     let images = [];
     let imageError = "";
     if (String(req.body.illustrations || "") === "1") {
-      for (const item of results) {
-        const prompts = visualPrompts(item.result);
-        const prompt = prompts[0] || `A colorful, child-friendly classroom illustration explaining ${d.topic} for ${d.grade} students; subject: ${item.label}.`;
-        item.images = [{ prompt, imageUrl: fallbackIllustration(prompt), kind: "illustration" }];
-        images.push(...item.images);
+      if (!AI.gemini) {
+        imageError = "Materials were created, but real illustrations need GEMINI_API_KEY on the server.";
+      } else {
+        const visualJobs = results.slice(0, 3).map(item => {
+          const prompts = visualPrompts(item.result);
+          const prompt = (prompts[0] || `A colorful, child-friendly educational illustration explaining ${d.topic} for ${d.grade} students; resource: ${item.label}.`).slice(0, 900);
+          return { item, prompt };
+        });
+        const generated = await mapLimit(visualJobs, 2, async job => {
+          try { return await AI.generateImage(pictureRequest(job.prompt)); }
+          catch (error) { console.error("Smart material illustration failed:", error); return null; }
+        });
+        visualJobs.forEach((job, index) => {
+          job.item.images = generated[index] ? [{ prompt: job.prompt, imageUrl: generated[index], kind: "illustration" }] : [];
+          images.push(...job.item.images);
+        });
+        const made = images.length;
+        if (!made) imageError = "Materials were created, but no real illustrations were returned. Check the Gemini image model, API quota and billing. No placeholder pictures were inserted.";
+        else if (made < visualJobs.length) imageError = `${made} of ${visualJobs.length} requested illustrations were generated. Missing pictures were not replaced with placeholders.`;
       }
     }
 
