@@ -67,5 +67,11 @@ assert.match(frontendSource, /postJSON\('\/api\/logout', \{\}\)/);
 assert.match(frontendSource, /postJSON\('\/api\/auth', \{\}\)/);
 console.log("PASS session-based API identity and frontend auth wiring");
 
+assert.match(serverSource, /app\.use\("\/downloads", async \(req, res, next\)/);
+assert.match(serverSource, /if \(!email\) return res\.status\(401\)\.json\(\{ error: "Please sign in to access this file\." \}\)/);
+assert.match(serverSource, /"\/api\/ppt-themes"/);
+console.log("PASS private download authorization and public theme metadata");
+
+
 console.log("\nALL SMOKE TESTS PASSED");
 console.log("Note: Live database and authentication API tests are still pending.");
