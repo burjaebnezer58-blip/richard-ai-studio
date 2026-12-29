@@ -1,37 +1,81 @@
 # Richard AI Studio
 
-AI studio for teachers worldwide. Generators for lesson plans, DLPs, slides, worksheets, quizzes, flash cards, reports, ESL activities, games, ebooks, Excel plans and parent letters. Pictures, AI video and subject rules for maths, chemistry, physics and biology. Every national and international curriculum is selectable.
+Richard AI Studio is an AI-powered teaching and learning workspace for educators. It supports lesson plans, Daily Lesson Plans (DLPs), worksheets, notes, quizzes, assessments, flashcards, presentations, ESL resources, classroom activities and other teaching materials.
 
-## Plans
-- **Free:** 15 generations, 10 AI videos and 150 chat messages a month. A Free account starts automatically the first time an email signs in.
-- **Pro:** $199 a year. Unlimited generations and pictures.
-- **Premium:** $499 a year. Everything in Pro and unlimited AI video.
+## Project structure
+
+```text
+richard-ai-studio/
+├── .github/workflows/       # Continuous integration
+├── db/                      # Database schema
+├── docs/                    # Project notes, change history and audits
+├── lib/                     # AI providers, authentication and data access
+├── public/                  # Live website files served to the browser
+│   └── shared/              # Shared browser-side utilities
+├── scripts/                 # Smoke tests and maintenance scripts
+├── archive/                 # Retained legacy pages and imported files
+│   ├── legacy-pages/        # Older page versions; not served by the app
+│   ├── external-runner/     # Retained external runner files
+│   └── imported-assets/     # Unclassified downloaded assets and CSS
+├── server.js                # Express application and API endpoints
+├── package.json             # Dependencies and npm scripts
+├── package-lock.json        # Locked dependency versions
+├── render.yaml              # Render deployment blueprint
+├── .env.example             # Environment variable template
+└── .gitignore               # Files excluded from Git
+```
+
+## Main folders
+
+- **public/** contains the active website. Keep browser-facing HTML, CSS, JavaScript and images here.
+- **lib/** contains server-side modules for AI, authentication, classes, email and database storage.
+- **db/** contains SQL schema and database-related files.
+- **scripts/** contains automated checks and maintenance scripts.
+- **docs/** contains project documentation, audits and change notes.
+- **archive/** stores older or imported files for reference. Archived files are not part of the active website.
 
 ## Run locally
-    npm install
-    cp .env.example .env   # add GEMINI_API_KEY and/or ANTHROPIC_API_KEY
-    npm start              # http://localhost:10000
-    npm test               # syntax checks and smoke test (no API keys needed)
 
-## Keys that switch features on
-- **Text generators and chat:** GEMINI_API_KEY or ANTHROPIC_API_KEY.
-- **Pictures, slide pictures and AI video:** GEMINI_API_KEY (the Gemini image and Veo models must be enabled for the key). Veo video needs a paid Gemini API plan; set VEO_MODEL if the video model name changes.
-- **Upgrades:** STRIPE_SECRET_KEY, STRIPE_PRICE_PRO, STRIPE_PRICE_PREMIUM, STRIPE_WEBHOOK_SECRET and APP_URL. The Stripe webhook must point at /api/stripe-webhook.
+```bash
+npm install
+cp .env.example .env
+# Add your provider keys and other required values to .env
+npm start
+```
 
-## Teaching aids
-Lesson plans, DLPs, slides, worksheets, quizzes, notes, flash cards, rubrics, test papers, reading passages, stories, games, projects, ESL material, ebooks, Excel plans, parent letters, report remarks, display designs, unit plans, exit tickets, graphic organisers, bingo, word walls, spelling lists, certificates and board games. Every item can be made alone or in one prompt.
+The app listens on port 10000 by default.
 
-## Pages
-- `/` studio: class-card flow, one-prompt box with file upload, AI video, plans and the curriculum catalogue.
-- `/chat.html` AI chat with file upload.
+## Tests
 
-## Exports
-- **PDF:** headings, lists, tables and lesson pictures on A4.
-- **Word (.docx) and Excel (.xlsx):** structured content.
-- **PowerPoint (.pptx):** seven font and colour designs (Modern sans, Classic serif, Bold impact, Friendly rounded, Elegant, Minimal, Playful for kids) and a picture on each slide that has an image prompt.
+```bash
+npm test
+```
 
-## Limits
-- Accounts, usage and plans are held in memory and reset when the server restarts. Permanent accounts need a database.
-- Generated files are deleted from the server after about two hours.
-- Word and PowerPoint uploads are not read yet; save them as PDF.
-- Curriculum names are for orientation. Confirm standard codes against the official syllabus.
+The test command runs JavaScript syntax checks and the project smoke test.
+
+## Environment configuration
+
+Use `.env.example` as the template. Never commit real API keys, passwords, session secrets, database URLs or payment secrets. Configure production and staging secrets in their hosting environment.
+
+Common settings include:
+
+- `GEMINI_API_KEY` and/or `ANTHROPIC_API_KEY` for AI features.
+- `DATABASE_URL` for PostgreSQL.
+- `SESSION_SECRET` for session security.
+- `APP_URL` for the deployed application URL.
+- Stripe keys and price IDs when billing is enabled.
+
+## Deployment
+
+The application is deployed on Render. The staging service follows the staging branch; production follows `main`. Test changes on staging before approving any production release.
+
+## File organisation rules
+
+1. Keep active website files inside `public/`.
+2. Put reusable server-side modules inside `lib/`.
+3. Put SQL files inside `db/`.
+4. Put tests and maintenance scripts inside `scripts/`.
+5. Put documentation inside `docs/`.
+6. Keep old experiments and downloaded reference files inside `archive/`.
+7. Do not commit `.env`, secrets, generated downloads or uploaded user files.
+8. Before moving or renaming an active file, update and test every import, URL and deployment reference.
