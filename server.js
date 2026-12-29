@@ -447,7 +447,8 @@ app.post("/api/generate", async (req, res) => {
     const raw = await AI.generateText({ provider, system: GEN_SYSTEM, messages: [{ role: "user", text: prompt }], maxTokens: 8192 });
     const text = cleanGeneratedText(raw);
     if (!text) return fail(res, 502, "The AI returned an empty response. Please try again.");
-   if (user.plan === "free") user.usage++;
+    if (user.plan === "free") user.usage++;
+    await Store.updateAccount(user);
     res.json({ result: text, provider, usage: user.usage, limit: plans[user.plan].monthlyLimit });
   } catch (e) {
     console.error(e);
@@ -539,6 +540,7 @@ app.post("/api/smart-generate", smartUpload, async (req, res) => {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     const prompt = String(req.body.prompt || "").trim().slice(0, 3000);
 
     // Read the uploads into memory, then delete the temporary copies.
@@ -706,6 +708,7 @@ app.post("/api/chat", upload.array("files", 5), async (req, res) => {
     }
 
     const user = await Store.getCurrentAccount(email);
+    if (!user) { cleanupUploads(files); return fail(res, 401, "Account not found. Please sign in again."); }
 
     if (user.chatUsage >= plans[user.plan].chatLimit) {
       cleanupUploads(files);
@@ -1088,6 +1091,7 @@ app.post("/api/generate-flashcard-images", async (req, res) => {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (!canGenerate(user)) return fail(res, 402, "Free plan limit reached. Please upgrade.", { upgrade: true });
     if (!AI.gemini) return fail(res, 503, "Picture generation needs GEMINI_API_KEY.");
     const cards = (Array.isArray(req.body.flashcards) ? req.body.flashcards : []).slice(0, 12);
@@ -1147,6 +1151,7 @@ app.post("/api/generate-video", async (req, res) => {
     const email = emailOf(req);
     if (!validEmail(email)) return fail(res, 400, "Sign in first.");
     const user = await Store.getCurrentAccount(email);
+    if (!user) return fail(res, 401, "Account not found. Please sign in again.");
     if (user.videoUsage >= plans[user.plan].videoLimit) {
       return fail(res, 402, `You have used your ${plans[user.plan].videoLimit} free videos this month. Upgrade to Premium for unlimited videos.`, { upgrade: true });
     }
