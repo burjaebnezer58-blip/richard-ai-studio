@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import {
+  hashPassword,
+  verifyPassword,
+  newToken,
+  hashToken
+} from "../lib/auth.js";
+
+console.log("Richard AI Studio smoke tests\n");
+
+for (const file of [
+  "server.js",
+  "lib/ai.js",
+  "lib/auth.js",
+  "lib/store.js",
+  "public/shared/text.js"
+]) {
+  const result = spawnSync("node", ["--check", file], {
+    encoding: "utf8"
+  });
+  assert.equal(result.status, 0, `${file} syntax check failed: ${result.stderr}`);
+  console.log("PASS syntax:", file);
+}
+
+const password = "Richard-Smoke-Test-2026!";
+const stored = hashPassword(password);
+
+assert.ok(verifyPassword(password, stored));
+assert.equal(verifyPassword("incorrect-password", stored), false);
+console.log("PASS password hashing and verification");
+
+const token = newToken();
+assert.ok(token.length >= 32);
+assert.equal(hashToken(token).length, 64);
+assert.notEqual(hashToken(token), token);
+console.log("PASS session token generation and hashing");
+
+const schema = await readFile("db/schema.sql", "utf8");
+for (const table of [
+  "users",
+  "sessions",
+  "classes",
+  "assignments",
+  "submissions",
+  "messages"
+]) {
+  assert.match(
+    schema,
+    new RegExp(`CREATE TABLE IF NOT EXISTS\\s+${table}\\b`, "i"),
+    `Missing database table: ${table}`
+  );
+}
+assert.doesNotMatch(schema, /\bDROP\s+(TABLE|DATABASE)\b/i);
+console.log("PASS additive database schema checks");
+
+console.log("\nALL SMOKE TESTS PASSED");
+console.log("Note: Live database and authentication API tests are still pending.");
