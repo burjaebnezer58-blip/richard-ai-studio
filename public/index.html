@@ -236,6 +236,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 </style>
   <link rel="stylesheet" href="/studio-pro.css">
 <link rel="stylesheet" href="/modern-studio.css">
+<link rel="stylesheet" href="/theme.css">
 </head>
 <body>
 
@@ -251,7 +252,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
       <a href="#studio" class="active">Create</a>
       <a href="#prompt">One prompt</a>
       <a href="#video">Video</a>
-      <a href="#plans">Plans</a>
+      <a href="/plans.html">Plans</a>
       <a href="#curriculum">Curriculum</a>
       <a href="/chat.html">AI Chat</a>
       <a href="/voice.html">Voice Tutor</a>
@@ -271,7 +272,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
       <p class="lead">Lesson plans, DLPs, slides, worksheets, quizzes, flash cards, pictures and AI video, matched to national and international syllabuses.</p>
       <div class="hero-ctas">
         <a class="btn btn-amber" href="#studio">Start creating</a>
-        <a class="btn btn-ghost" href="#plans">View plans</a>
+        <a class="btn btn-ghost" href="/plans.html">View plans</a>
       </div>
       <div class="hero-stats">
         <div><b data-count="countries">0</b><span>countries</span></div>
@@ -309,7 +310,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
         <div class="meter" id="meterVideo"></div>
         <div class="meter" id="meterChat"></div>
         <div class="signin-row" style="margin-top:18px">
-          <a class="btn btn-light btn-block" href="#plans">Upgrade plan</a>
+          <a class="btn btn-light btn-block" href="/plans.html">Upgrade plan</a>
           <button id="signOutBtn" type="button" class="btn-light" style="flex:0 0 auto;border:1px solid var(--line-2)">Sign out</button>
         </div>
       </div>
@@ -533,26 +534,6 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
   </div>
 </section>
 
-<!-- ============ PLANS ============ -->
-<section class="section" id="plans" style="padding-top:8px">
-  <div class="wrap">
-    <div class="section-head">
-      <div>
-        <span class="eyebrow">Plans</span>
-        <h2>Simple plans for teachers and schools</h2>
-        <p>Start free. Upgrade when you need unlimited generations, unlimited pictures and video, or the live voice tutor.</p>
-      </div>
-    </div>
-    <div class="plans" id="planCards"></div>
-    <div class="manage" id="manageRow" class="hidden">
-      <span class="small muted" id="manageNote"></span>
-      <button id="manageBtn" type="button" class="btn-light" style="border:1px solid var(--line-2)">Manage subscription</button>
-    </div>
-    <p id="planNotice" class="notice hidden" style="margin-top:16px"></p>
-    <p class="tools-note" style="text-align:center;margin-top:18px">Prices shown in USD per year. Payments are handled securely by Stripe.</p>
-  </div>
-</section>
-
 <!-- ============ CURRICULUM ============ -->
 <section class="section" id="curriculum" style="padding-top:8px">
   <div class="wrap">
@@ -573,6 +554,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
         <div class="cur-list" id="namedList"></div>
         <details class="country-list">
           <summary>Browse all countries</summary>
+          <input id="countrySearch" type="search" placeholder="Search all countries..." aria-label="Search all countries" style="margin:12px 0;width:100%">
           <div class="cur-list" id="countryList"></div>
         </details>
       </div>
@@ -583,7 +565,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 <footer class="footer">
   <div class="wrap">
     <div>© <span id="year"></span> Richard AI Studio. Materials are AI drafts: check them against your official syllabus before use.</div>
-    <div><a href="/chat.html">AI Chat</a> · <a href="/voice.html">Voice Tutor</a> · <a href="#plans">Plans</a></div>
+    <div><a href="/chat.html">AI Chat</a> · <a href="/voice.html">Voice Tutor</a> · <a href="/plans.html">Plans</a></div>
   </div>
 </footer>
 
@@ -1016,6 +998,11 @@ function renderCatalogLists(){
   const named = Object.keys(C.national);
   $('namedList').innerHTML = named.map(c=>'<span>'+esc(c)+' ('+C.national[c].length+')</span>').join('');
   $('countryList').innerHTML = C.countries.map(c=>'<span>'+esc(c)+'</span>').join('');
+  const countrySearch = $('countrySearch');
+  if(countrySearch) countrySearch.addEventListener('input', ()=>{
+    const q=countrySearch.value.trim().toLocaleLowerCase();
+    $('countryList').innerHTML = C.countries.filter(c=>c.toLocaleLowerCase().includes(q)).map(c=>'<span>'+esc(c)+'</span>').join('') || '<span>No matching country found.</span>';
+  });
 }
 renderCatalogLists();
 $('year').textContent = new Date().getFullYear();
@@ -1398,5 +1385,6 @@ renderAccount();
 })();
 </script>
   <script src="/dashboard-shell.js" defer></script>
+<script src="/theme.js" defer></script>
 </body>
 </html>
